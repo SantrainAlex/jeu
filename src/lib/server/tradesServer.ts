@@ -128,7 +128,7 @@ async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: numb
       await cancel();
       throw e;
     }
-    if (res === "ok") return { message: `Carte offerte à ${target.username} ! 🎁`, collection: done.from };
+    if (res === "ok") return { message: `Carte offerte à ${target.username} !`, collection: done.from };
     if (res === "closed") throw new TradeError("Le cadeau n'a pas pu être envoyé, réessaie.");
   }
   await cancel();

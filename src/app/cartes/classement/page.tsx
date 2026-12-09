@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
+import { Icon } from "@/components/Icon";
 import { RarityGlyph } from "@/components/RarityGlyph";
 import { RARITIES } from "@/lib/cards";
 import { cloudEnabled, getLeaderboard, getMyRank, useCloud, type RankRow } from "@/lib/cloud";
@@ -85,7 +86,7 @@ export default function LeaderboardPage() {
                       )}
                       {cloud.status === "signedIn" && r.username && me?.username !== r.username && (
                         <Link className="rank-trade rank-gift" href={`/cartes/echanges?offrir=${encodeURIComponent(r.username)}`}>
-                          🎁 Offrir
+                          <Icon name="gift" size={13} /> Offrir
                         </Link>
                       )}
                     </td>
