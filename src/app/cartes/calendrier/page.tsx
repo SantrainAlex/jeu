@@ -6,7 +6,7 @@ import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
 import { Icon } from "@/components/Icon";
 import { RarityGlyph } from "@/components/RarityGlyph";
-import { ADVENT_DAYS, adventClock, nextDayIn, openedLabel, openedThisYear, type AdventOpened } from "@/lib/advent";
+import { ADVENT_DAYS, ADVENT_PRIZES, adventClock, nextDayIn, openedLabel, openedThisYear, wonCards, type AdventOpened } from "@/lib/advent";
 import { rarityInfo, type Card } from "@/lib/cards";
 import { runCardAction } from "@/lib/cardClient";
 import { cloudEnabled, useCloud } from "@/lib/cloud";
@@ -17,7 +17,7 @@ import { useStore } from "@/lib/store";
 const ORDER = [7, 15, 2, 21, 11, 18, 4, 23, 9, 13, 1, 20, 16, 6, 24, 10, 3, 14, 19, 8, 12, 22, 5, 17];
 
 /** « Nouvelle ! » ou « Doublon » pour une carte gagnée (rien pour les cases ouvertes avant que ce soit enregistré) */
-const badgeOf = (o?: AdventOpened) => (o?.card && o.isNew !== undefined ? (o.isNew ? "new" : "dup") : undefined);
+const badgeOf = (isNew?: boolean) => (isNew === undefined ? undefined : isNew ? "new" : "dup");
 
 /** « 5 h 12 min », « 42 min » */
 function duration(ms: number) {
@@ -61,6 +61,10 @@ export default function AdventPage() {
   const left = clock ? Math.max(0, clock.unlocked - opened.length) : 0;
   const next = now === null ? null : nextDayIn(now);
 
+  /** montre une carte gagnée en grand (« 2 sur 3 » quand la case en a donné plusieurs) */
+  const view = (day: number, i: number, total: number, card: Card, isNew?: boolean, reveal = false) =>
+    viewer.open({ card, reveal, badge: badgeOf(isNew), title: `Case du ${day} décembre${total > 1 ? ` · carte ${i + 1} sur ${total}` : ""}` });
+
   const open = async (day: number) => {
     if (busy !== null || signedOut || waitingPool) return;
     setMsg(null);
@@ -72,9 +76,9 @@ export default function AdventPage() {
     const got = res.advent;
     if (!got) return;
     setJustOpened(day);
-    const kind = got.card ? (got.isNew ? " (nouvelle carte)" : " (doublon)") : "";
-    setMsg({ text: `Case du ${day} décembre : ${openedLabel(got)}${kind} !` });
-    if (got.card) viewer.open({ card: got.card, reveal: true, badge: badgeOf(got), title: `Case du ${day} décembre` });
+    setMsg({ text: `Case du ${day} décembre : ${openedLabel(got)} !` });
+    const won = wonCards(got);
+    if (won.length) view(day, 0, won.length, won[0].card, won[0].isNew, true);
   };
 
   return (
@@ -135,7 +139,10 @@ export default function AdventPage() {
               busy={busy === day}
               disabled={!ready || busy !== null || signedOut || waitingPool}
               onOpen={() => open(day)}
-              onView={(card) => viewer.open({ card, badge: badgeOf(byDay.get(day)), title: `Case du ${day} décembre` })}
+              onView={(i) => {
+                const won = wonCards(byDay.get(day) ?? {});
+                if (won[i]) view(day, i, won.length, won[i].card, won[i].isNew);
+              }}
             />
           </li>
         ))}
@@ -155,56 +162,62 @@ function AdventBox(props: {
   busy: boolean;
   disabled: boolean;
   onOpen: () => void;
-  onView: (card: Card) => void;
+  onView: (index: number) => void;
 }) {
   const { day, opened, unlocked, today, pop, busy, disabled, onOpen, onView } = props;
 
+  const bonus = ADVENT_PRIZES[day - 1].bonus;
+  const bonusTag = bonus ? <span className={`advent-bonus x${bonus}`}>x{bonus}</span> : null;
+
   if (opened) {
-    const card = opened.card;
-    const art = card ? (card.cover ?? card.image) : null;
-    const content = (
-      <>
+    const won = wonCards(opened);
+    const kindLabel = (isNew?: boolean) => (isNew === undefined ? "" : isNew ? ", nouvelle" : ", doublon");
+    return (
+      <div className={`advent-box opened${pop ? " pop" : ""}`}>
         <span className="advent-day mono">{day}</span>
-        {card ? (
-          <span className="advent-card" style={{ "--rar": rarityInfo(card.rarity).color } as React.CSSProperties}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {art ? <img src={art} alt="" loading="lazy" /> : <Icon name="cards" size={28} />}
-            <span className="advent-rarity">
-              <RarityGlyph rarity={card.rarity} size={12} />
-            </span>
-            {badgeOf(opened) && (
-              <span className={`advent-kind ${badgeOf(opened)}`}>{opened.isNew ? "Nouvelle" : "Doublon"}</span>
-            )}
+        {bonusTag}
+        {won.length ? (
+          <span className={`advent-cards n${won.length}`}>
+            {won.map((w, i) => {
+              const art = w.card.cover ?? w.card.image;
+              const badge = badgeOf(w.isNew);
+              return (
+                <button
+                  key={`${w.card.id}-${i}`}
+                  type="button"
+                  className="advent-card"
+                  style={{ "--rar": rarityInfo(w.card.rarity).color } as React.CSSProperties}
+                  onClick={() => onView(i)}
+                  aria-label={`Case ${day} : ${w.card.name}${kindLabel(w.isNew)}. Voir la carte en grand`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {art ? <img src={art} alt="" loading="lazy" /> : <Icon name="cards" size={won.length > 1 ? 18 : 28} />}
+                  <span className="advent-rarity">
+                    <RarityGlyph rarity={w.card.rarity} size={won.length > 1 ? 9 : 12} />
+                  </span>
+                  {badge && <span className={`advent-kind ${badge}`}>{won.length > 1 ? (w.isNew ? "N" : "D") : w.isNew ? "Nouvelle" : "Doublon"}</span>}
+                </button>
+              );
+            })}
           </span>
         ) : (
           <span className="advent-coins">
             <span className="coin" aria-hidden="true" />
           </span>
         )}
-        <span className="advent-label">{card ? card.name : `${opened.coins} pièces`}</span>
-        {card && opened.coins ? <span className="advent-extra mono">+{opened.coins} pièces</span> : null}
-      </>
-    );
-    return card ? (
-      <button
-        type="button"
-        className={`advent-box opened${pop ? " pop" : ""}`}
-        onClick={() => onView(card)}
-        aria-label={`Case ${day}, ouverte : ${openedLabel(opened)}${opened.isNew === undefined ? "" : opened.isNew ? ", nouvelle carte" : ", doublon"}. Voir la carte en grand`}
-      >
-        {content}
-      </button>
-    ) : (
-      <div className={`advent-box opened${pop ? " pop" : ""}`} aria-label={`Case ${day}, ouverte : ${opened.coins} pièces`}>
-        {content}
+        <span className="advent-label">
+          {won.length === 1 ? won[0].card.name : won.length > 1 ? `${won.length} cartes` : `${opened.coins} pièces`}
+        </span>
+        {won.length && opened.coins ? <span className="advent-extra mono">+{opened.coins} pièces</span> : null}
       </div>
     );
   }
 
   if (!unlocked) {
     return (
-      <div className="advent-box locked" aria-label={`Case ${day}, s'ouvre le ${day} décembre`}>
+      <div className="advent-box locked" aria-label={`Case ${day}, s'ouvre le ${day} décembre${bonus ? `, lot multiplié par ${bonus}` : ""}`}>
         <span className="advent-day mono">{day}</span>
+        {bonusTag}
         <Icon name="lock" size={20} />
         <span className="advent-label">le {day} déc.</span>
       </div>
@@ -217,8 +230,9 @@ function AdventBox(props: {
       className={`advent-box ready${today ? " today" : ""}${busy ? " busy" : ""}`}
       onClick={onOpen}
       disabled={disabled}
-      aria-label={`Ouvrir la case ${day}${today ? " (aujourd'hui)" : ""}`}
+      aria-label={`Ouvrir la case ${day}${today ? " (aujourd'hui)" : ""}${bonus ? `, lot multiplié par ${bonus}` : ""}`}
     >
+      {bonusTag}
       {today && <span className="advent-today">Aujourd&apos;hui</span>}
       <span className="advent-big">{day}</span>
       <span className="advent-label">{busy ? "Ouverture…" : "Ouvrir"}</span>

@@ -1350,8 +1350,6 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .advent-box.ready.busy { animation: advent-shake 0.5s ease-in-out infinite; }
 .advent-today { position: absolute; top: 6px; left: 0; right: 0; font-family: var(--font-mono), monospace; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
 .advent-box.opened { border-color: var(--line-strong); background: var(--surface-2); }
-button.advent-box.opened { cursor: zoom-in; }
-button.advent-box.opened:hover { border-color: var(--ink); }
 .advent-card { position: relative; width: 62%; aspect-ratio: 3 / 4; border-radius: var(--radius-xs); border: 2px solid var(--rar); background: var(--surface-3); display: grid; place-items: center; overflow: hidden; }
 .advent-card img { width: 100%; height: 100%; object-fit: cover; }
 .advent-rarity { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); color: var(--rar); }
@@ -1425,3 +1423,19 @@ button.advent-box.opened:hover { border-color: var(--ink); }
 
 /* bouton qui ressemble à un lien (ex. « Ne pas refuser son offre ») */
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* cases à lot doublé / triplé, et cases à plusieurs cartes */
+.advent-bonus { position: absolute; top: 5px; right: 6px; padding: 1px 6px; border-radius: var(--radius-xs); font-family: var(--font-mono), monospace; font-size: 0.72rem; font-weight: 700; background: var(--gg); color: var(--on-gg); box-shadow: 2px 2px 0 #000; transform: rotate(4deg); }
+.advent-bonus.x3 { background: var(--live); color: var(--on-live); }
+.advent-box.ready.today .advent-bonus { background: var(--bg); color: var(--gg); }
+.advent-cards { display: flex; justify-content: center; width: 100%; }
+.advent-cards .advent-card { padding: 0; cursor: zoom-in; font: inherit; color: var(--ink); }
+.advent-cards .advent-card:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
+.advent-cards.n2 .advent-card, .advent-cards.n3 .advent-card { width: 40%; margin: 0 -4%; }
+.advent-cards.n2 .advent-card:first-child { transform: rotate(-6deg); }
+.advent-cards.n2 .advent-card:last-child { transform: rotate(6deg); }
+.advent-cards.n3 .advent-card { width: 34%; }
+.advent-cards.n3 .advent-card:first-child { transform: rotate(-9deg) translateY(4px); }
+.advent-cards.n3 .advent-card:last-child { transform: rotate(9deg) translateY(4px); }
+.advent-cards .advent-card:hover { z-index: 1; }
+.advent-cards.n2 .advent-kind, .advent-cards.n3 .advent-kind { font-size: 0.55rem; padding: 0 3px; }
+.advent-box.ready .advent-bonus { top: auto; bottom: 6px; }
