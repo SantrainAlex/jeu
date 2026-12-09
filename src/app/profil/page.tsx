@@ -6,6 +6,7 @@ import { togglePlatform, useStore } from "@/lib/store";
 import { UsernameForm } from "@/components/UsernameForm";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { PlatformMark } from "@/components/PlatformMark";
+import { SoundToggle } from "@/components/SoundToggle";
 
 export default function ProfilePage() {
   const [{ profile, ratings }, ready] = useStore();
@@ -57,6 +58,7 @@ export default function ProfilePage() {
         Tu as noté {count} jeu{count > 1 ? "x" : ""}. <Link href="/mes-notes">Voir mes notes</Link> ·{" "}
         <Link href="/recommandations">Mes recommandations</Link>
       </p>
+      <SoundToggle />
       <p className="muted small">Ton profil et tes notes sont enregistrés dans ce navigateur.</p>
     </>
   );

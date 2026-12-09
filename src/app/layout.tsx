@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { CloudStarter } from "@/components/CloudStarter";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { RewardFx } from "@/components/RewardFx";
 import { SiteNav } from "@/components/SiteNav";
 import "./globals.css";
 import { SITE_NAME, SITE_TITLE } from "@/lib/site";
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <a href="https://www.igdb.com" target="_blank" rel="noreferrer">IGDB</a>.
         </footer>
         <InstallPrompt />
+        <RewardFx />
       </body>
     </html>
   );
