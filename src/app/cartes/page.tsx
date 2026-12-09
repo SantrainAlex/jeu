@@ -96,7 +96,7 @@ export default function CardsPage() {
   const bonusBoards = Object.fromEntries(
     PERIODS.map((p) => [p.id, { quests: bonusBoard(collection, rated[p.id], now, p.id), unlocked: bonusUnlocked(collection, p.id, now) }]),
   ) as Record<Period, BonusView>;
-  const challenges = challengeBoard(collection, ratingsCount);
+  const challenges = challengeBoard(collection);
   const [claiming, setClaiming] = useState<string | null>(null);
   const [questMsg, setQuestMsg] = useState<string | null>(null);
   const vitrailsLeft = cloudEnabled ? (onlineLeft ?? VITRAIL_TOTAL) : Math.max(0, VITRAIL_TOTAL - collection.vitrailsGiven);

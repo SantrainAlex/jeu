@@ -128,12 +128,14 @@ describe("POST /api/cartes/action", () => {
   });
 
   it("donne un palier de défi atteint une seule fois", async () => {
-    db.ratings = { total: 30, rated: { day: 0, week: 0, month: 0 } };
-    const res = await call({ type: "claimChallenge", id: "notes" });
+    db.row = { collection: { ...EMPTY_COLLECTION, packsOpened: 60 }, version: 0 };
+    const res = await call({ type: "claimChallenge", id: "boosters" });
     expect(res.status).toBe(200);
     expect((await res.json()).reward).toEqual({ packs: 1, coins: 50 });
-    // palier suivant : 50 jeux notés, pas encore
-    expect((await call({ type: "claimChallenge", id: "notes" })).status).toBe(409);
+    // palier suivant : 100 boosters, pas encore
+    expect((await call({ type: "claimChallenge", id: "boosters" })).status).toBe(409);
+    // plus de défi sur les notes
+    expect((await call({ type: "claimChallenge", id: "notes" })).status).toBe(400);
     expect((await call({ type: "claimChallenge", id: "album" })).status).toBe(409);
     expect((await call({ type: "claimChallenge", id: "triche" })).status).toBe(400);
   });

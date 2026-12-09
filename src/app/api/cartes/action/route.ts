@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         result = applyClaim(collection, action, ratings.rated);
         if (!result) return fail("Cette quête n'est pas encore finie, ou sa récompense est déjà récupérée.", 409);
       } else if (action.type === "claimChallenge") {
-        result = applyChallenge(collection, action.id, ratings.total);
+        result = applyChallenge(collection, action.id);
         if (!result) return fail("Ce défi n'est pas encore atteint, ou sa récompense est déjà récupérée.", 409);
       } else if (action.type === "advent") {
         const r = applyAdvent(collection, action.day, pool);

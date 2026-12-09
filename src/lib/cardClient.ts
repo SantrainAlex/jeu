@@ -46,7 +46,7 @@ async function act(action: CardAction, pool: Card[]): Promise<ServerCardResult> 
   if (action.type === "claimChallenge") {
     const ratings = Object.keys(read().ratings).length;
     return (
-      updateCollection((c) => applyChallenge(withLegacyBonus(c, ratings), action.id, ratings)) ?? {
+      updateCollection((c) => applyChallenge(withLegacyBonus(c, ratings), action.id)) ?? {
         error: "Ce défi n'est pas encore atteint.",
       }
     );
