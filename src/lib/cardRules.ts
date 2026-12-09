@@ -3,6 +3,7 @@
  * Quand les comptes sont activés, elles sont exécutées UNIQUEMENT par le serveur (/api/cartes/action) :
  * le navigateur ne fait que les demander, il ne peut pas écrire sa collection lui-même.
  */
+import { claimChallenge, isChallengeId, type ChallengeId } from "./challenges";
 import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
@@ -19,11 +20,12 @@ export type CardAction =
   | { type: "tradeUp"; rarity: Rarity; picks?: Pick[] }
   | { type: "upgrade"; id: number }
   | { type: "claimQuest"; id: QuestId; period: Period }
-  | { type: "advent"; day: number };
+  | { type: "advent"; day: number }
+  | { type: "claimChallenge"; id: ChallengeId };
 
 export type WorkshopAction = Exclude<
   CardAction,
-  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" }
+  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" }
 >;
 
 /** Résultat renvoyé au navigateur après une action. */
@@ -79,6 +81,8 @@ export function parseAction(raw: unknown): CardAction | null {
       // sans période précisée : quête du jour
       if (a.period !== undefined && !isPeriod(a.period)) return null;
       return { type: "claimQuest", id: a.id as QuestId, period: (a.period as Period | undefined) ?? "day" };
+    case "claimChallenge":
+      return isChallengeId(a.id) ? { type: "claimChallenge", id: a.id } : null;
     case "recycleSome": {
       const picks = parsePicks(a.picks);
       return picks && { type: "recycleSome", picks };
@@ -144,6 +148,12 @@ export function applyClaim(
   now = Date.now(),
 ): CardActionResult | null {
   const r = claimQuest(c, action.id, rated[action.period], now, action.period);
+  return r && { collection: r.collection, reward: r.reward };
+}
+
+/** Récupère le palier en cours d'un défi (`rated` = nombre total de jeux notés). */
+export function applyChallenge(c: Collection, id: ChallengeId, rated: number): CardActionResult | null {
+  const r = claimChallenge(c, id, rated);
   return r && { collection: r.collection, reward: r.reward };
 }
 

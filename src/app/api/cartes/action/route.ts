@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCardPool } from "@/lib/cardPool";
 import { openPack, availablePacks, type PulledCard } from "@/lib/cards";
-import { addPack, applyAdvent, applyBuyBooster, applyClaim, applyWorkshop, parseAction, type CardActionResult } from "@/lib/cardRules";
+import { addPack, applyAdvent, applyBuyBooster, applyChallenge, applyClaim, applyWorkshop, parseAction, type CardActionResult } from "@/lib/cardRules";
 import { withLegacyBonus } from "@/lib/quests";
 import {
   adminClient,
@@ -65,6 +65,9 @@ export async function POST(req: Request) {
       } else if (action.type === "claimQuest") {
         result = applyClaim(collection, action, ratings.rated);
         if (!result) return fail("Cette quête n'est pas encore finie, ou sa récompense est déjà récupérée.", 409);
+      } else if (action.type === "claimChallenge") {
+        result = applyChallenge(collection, action.id, ratings.total);
+        if (!result) return fail("Ce défi n'est pas encore atteint, ou sa récompense est déjà récupérée.", 409);
       } else if (action.type === "advent") {
         const r = applyAdvent(collection, action.day, pool);
         if ("error" in r) return fail(r.error, 409);
