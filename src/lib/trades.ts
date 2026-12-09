@@ -35,7 +35,9 @@ export type TradeAction =
   | { type: "propose"; to: string; give: TradeLine[]; want: TradeLine[] }
   | { type: "accept" | "refuse" | "cancel"; id: string };
 
-const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
+// les cartes des jeux venus d'IGDB ont un numéro négatif (ex. -26845), celles de RAWG un numéro positif
+const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x !== 0;
+const isCount = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 1;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const USERNAME = /^[\p{L}\p{N}_.-]{3,20}$/u;
 
@@ -46,7 +48,7 @@ export function parseLines(raw: unknown): TradeLine[] | null {
   for (const x of raw) {
     if (!x || typeof x !== "object") return null;
     const { id, n } = x as Record<string, unknown>;
-    if (!isId(id) || !isId(n) || n < 1) return null;
+    if (!isId(id) || !isCount(n)) return null;
     byId.set(id, (byId.get(id) ?? 0) + n);
   }
   const lines = [...byId].map(([id, n]) => ({ id, n }));
