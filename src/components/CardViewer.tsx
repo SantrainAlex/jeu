@@ -13,6 +13,8 @@ export type ViewedCard = {
   vitrail?: number;
   count?: number;
   finish?: Finish;
+  /** « Nouvelle ! » ou « Doublon » sur la carte (carte qu'on vient de gagner) */
+  badge?: "new" | "dup";
   /** titre au-dessus de la carte, ex. « Échange réussi ! » */
   title?: string;
   /** la carte arrive face cachée puis se retourne toute seule (carte qu'on vient de gagner) */
@@ -125,7 +127,7 @@ export function useCardViewer() {
               }
             }}
           >
-            <TradingCard card={shown.card} vitrail={shown.vitrail} count={shown.count} finish={shown.finish} />
+            <TradingCard card={shown.card} vitrail={shown.vitrail} count={shown.count} finish={shown.finish} badge={shown.badge} />
           </div>
           <p className="card-viewer-hint muted">Glisse la carte pour la retourner</p>
           <Link href={gameHref(shown.card)} className="button">

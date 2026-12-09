@@ -47,6 +47,11 @@ describe("calendrier de l'Avent", () => {
     const r = openAdventDay(owned, 6, pool, DEC9, () => 0);
     if ("error" in r) throw new Error(r.error);
     expect(r.opened.card?.id).toBe(5);
+    expect(r.opened.isNew).toBe(true);
+    // il ne reste que des épiques déjà possédées : doublon
+    const again = openAdventDay(r.collection, 6 + 6, pool, DEC9 + 3 * 86400000, () => 0);
+    if ("error" in again) throw new Error(again.error);
+    expect(again.opened.isNew).toBe(false);
     expect(r.collection.cards[5].count).toBe(1);
   });
 
