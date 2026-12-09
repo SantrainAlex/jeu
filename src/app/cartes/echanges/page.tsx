@@ -35,6 +35,9 @@ export default function TradesPage() {
   const [player, setPlayer] = useState<{ username: string; cards: TradeItem[]; newForThem?: number[] } | null>(null);
   const [give, setGive] = useState<Picked>({});
   const [want, setWant] = useState<Picked>({});
+  // « Refaire une offre » : l'offre reçue à laquelle on répond (refusée quand la contre-offre part)
+  const [counter, setCounter] = useState<TradeView | null>(null);
+  const proposeRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     const res = await tradesRequest<TradesList>();
@@ -48,8 +51,9 @@ export default function TradesPage() {
     if (cloud.status === "signedIn") load();
   }, [cloud.status, cloud.userId, load]);
 
-  const lookUp = useCallback(async (who: string) => {
+  const lookUp = useCallback(async (who: string, reply: TradeView | null = null) => {
     const q = who.trim();
+    setCounter(null);
     if (!USERNAME.test(q)) return setMessage({ text: "Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).", ok: false });
     setBusy(true);
     const res = await tradesRequest<{ username: string; cards: TradeItem[]; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
@@ -62,8 +66,29 @@ export default function TradesPage() {
     } else {
       setPlayer(res);
       setMessage(null);
+      if (reply) {
+        // contre-offre : on part de son offre, côtés inversés (tu donnes ce qu'il demandait, tu demandes ce qu'il proposait),
+        // dans la limite des doublons disponibles aujourd'hui ; tu ajustes ensuite
+        const fill = (lines: TradeItem[], avail: TradeItem[]) => {
+          const p: Picked = {};
+          for (const l of lines) {
+            const n = Math.min(l.n, avail.find((a) => a.id === l.id)?.n ?? 0);
+            if (n > 0) p[l.id] = n;
+          }
+          return p;
+        };
+        setGive(fill(reply.want, tradableCardsRef.current));
+        setWant(fill(reply.give, res.cards));
+        setCounter(reply);
+      }
     }
   }, []);
+
+  const startCounter = (t: TradeView) => {
+    setName(t.other);
+    lookUp(t.other, t);
+    proposeRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // lien « Échanger » depuis le classement : /cartes/echanges?avec=Nom
   useEffect(() => {
@@ -76,6 +101,8 @@ export default function TradesPage() {
   }, [cloud.status, lookUp]);
 
   const mine = useMemo(() => tradableCards(collection), [collection]);
+  const tradableCardsRef = useRef(mine);
+  tradableCardsRef.current = mine;
 
   const act = async (action: unknown, after?: () => void, onError?: (text: string) => void) => {
     if (busy) return;
@@ -99,12 +126,24 @@ export default function TradesPage() {
 
   const send = () =>
     player &&
-    act({ type: "propose", to: player.username, give: toLines(give), want: toLines(want) }, () => {
-      setGive({});
-      setWant({});
-      setPlayer(null);
-      setName("");
-    }, (text) => setSendError(`L'offre n'a pas pu être envoyée : ${text}`));
+    act(
+      {
+        type: "propose",
+        to: player.username,
+        give: toLines(give),
+        want: toLines(want),
+        ...(counter && counter.other === player.username ? { replaces: counter.id } : {}),
+      },
+      () => {
+        setGive({});
+        setWant({});
+        setPlayer(null);
+        setName("");
+        if (counter) window.scrollTo({ top: 0, behavior: "smooth" });
+        setCounter(null);
+      },
+      (text) => setSendError(`L'offre n'a pas pu être envoyée : ${text}`),
+    );
 
   if (!ready) return <h1>Échanges</h1>;
 
@@ -174,6 +213,9 @@ export default function TradesPage() {
                   <button type="button" className="button ghost" disabled={busy} onClick={() => act({ type: "refuse", id: t.id })}>
                     Refuser
                   </button>
+                  <button type="button" className="button ghost" disabled={busy} onClick={() => startCounter(t)}>
+                    Refaire une offre
+                  </button>
                 </div>
               </li>
             ))}
@@ -182,8 +224,17 @@ export default function TradesPage() {
       </section>
 
       {/* ---------- Proposer ---------- */}
-      <section className="panel">
-        <h2>Proposer un échange</h2>
+      <section className="panel" ref={proposeRef}>
+        <h2>{counter ? `Refaire une offre à ${counter.other}` : "Proposer un échange"}</h2>
+        {counter && (
+          <p className="notice ok">
+            On est parti de l&apos;offre de {counter.other}, côtés inversés : change les cartes comme tu veux. Quand tu envoies ta
+            contre-offre, son offre d&apos;avant est refusée automatiquement.{" "}
+            <button type="button" className="link-button" onClick={() => setCounter(null)}>
+              Ne pas refuser son offre
+            </button>
+          </p>
+        )}
         <form
           className="trade-search"
           onSubmit={(e) => {

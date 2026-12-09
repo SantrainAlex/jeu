@@ -32,7 +32,8 @@ export type TradeItem = TradeLine & { card: Card };
 export type TradeStatus = "pending" | "accepted" | "refused" | "cancelled" | "expired";
 
 export type TradeAction =
-  | { type: "propose"; to: string; give: TradeLine[]; want: TradeLine[] }
+  /** replaces : l'offre reçue de ce joueur à laquelle on répond (contre-offre) ; elle est refusée quand la nouvelle part */
+  | { type: "propose"; to: string; give: TradeLine[]; want: TradeLine[]; replaces?: string }
   | { type: "accept" | "refuse" | "cancel"; id: string };
 
 // les cartes des jeux venus d'IGDB ont un numéro négatif (ex. -26845), celles de RAWG un numéro positif
@@ -65,7 +66,10 @@ export function parseTradeAction(raw: unknown): TradeAction | null {
     if (typeof a.to !== "string" || !USERNAME.test(a.to.trim())) return null;
     const give = parseLines(a.give);
     const want = parseLines(a.want);
-    return give && want ? { type: "propose", to: a.to.trim(), give, want } : null;
+    if (!give || !want) return null;
+    if (a.replaces === undefined) return { type: "propose", to: a.to.trim(), give, want };
+    if (typeof a.replaces !== "string" || !UUID.test(a.replaces)) return null;
+    return { type: "propose", to: a.to.trim(), give, want, replaces: a.replaces };
   }
   if (a.type === "accept" || a.type === "refuse" || a.type === "cancel") {
     return typeof a.id === "string" && UUID.test(a.id) ? { type: a.type, id: a.id } : null;
