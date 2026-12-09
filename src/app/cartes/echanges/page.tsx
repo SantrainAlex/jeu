@@ -6,7 +6,8 @@ import { CardTabs } from "@/components/CardTabs";
 import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { useStore } from "@/lib/store";
-import { TRADE_LIMITS, USERNAME, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
+import { playFanfare } from "@/lib/rewardFx";
+import { GIFT_BLOCKED_TEXT, GIFT_LIMITS, TRADE_LIMITS, USERNAME, giftBlocked, isGift, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
 
 type Picked = Record<number, number>;
 const toLines = (p: Picked): TradeLine[] => Object.entries(p).filter(([, n]) => n > 0).map(([id, n]) => ({ id: Number(id), n }));
@@ -39,10 +40,27 @@ export default function TradesPage() {
   const [counter, setCounter] = useState<TradeView | null>(null);
   const proposeRef = useRef<HTMLElement>(null);
 
+  // offrir une carte (lien « Offrir » du classement : /cartes/echanges?offrir=Nom)
+  const [giftName, setGiftName] = useState("");
+  const [giftPlayer, setGiftPlayer] = useState<{ username: string; newForThem?: number[] } | null>(null);
+  const [giftError, setGiftError] = useState<string | null>(null);
+  const giftRef = useRef<HTMLElement>(null);
+  // cadeaux reçus depuis ta dernière visite : mis en avant (et une petite fanfare)
+  const [freshGifts, setFreshGifts] = useState<TradeView[]>([]);
+
   const load = useCallback(async () => {
     const res = await tradesRequest<TradesList>();
     if ("error" in res) setMessage({ text: res.error, ok: false });
-    else setList(res);
+    else {
+      setList(res);
+      const seen = localStorage.getItem(GIFTS_SEEN_KEY) ?? "";
+      const fresh = (res.giftsReceived ?? []).filter((g) => g.createdAt > seen);
+      if (fresh.length) {
+        setFreshGifts(fresh);
+        playFanfare();
+        localStorage.setItem(GIFTS_SEEN_KEY, fresh[0].createdAt);
+      }
+    }
     // un autre joueur a peut-être accepté une de tes offres pendant ton absence
     refreshCards();
   }, []);
@@ -90,15 +108,35 @@ export default function TradesPage() {
     proposeRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  // lien « Échanger » depuis le classement : /cartes/echanges?avec=Nom
+  const lookUpGift = useCallback(async (who: string) => {
+    const q = who.trim();
+    setGiftError(null);
+    if (!USERNAME.test(q)) return setGiftError("Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).");
+    setBusy(true);
+    const res = await tradesRequest<{ username: string; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
+    setBusy(false);
+    if ("error" in res) {
+      setGiftPlayer(null);
+      setGiftError(res.error);
+    } else setGiftPlayer(res);
+  }, []);
+
+  // liens du classement : « Échanger » (/cartes/echanges?avec=Nom) et « Offrir » (/cartes/echanges?offrir=Nom)
   useEffect(() => {
     if (cloud.status !== "signedIn") return;
-    const avec = new URLSearchParams(window.location.search).get("avec");
+    const params = new URLSearchParams(window.location.search);
+    const avec = params.get("avec");
     if (avec) {
       setName(avec);
       lookUp(avec);
     }
-  }, [cloud.status, lookUp]);
+    const offrir = params.get("offrir");
+    if (offrir) {
+      setGiftName(offrir);
+      lookUpGift(offrir);
+      setTimeout(() => giftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    }
+  }, [cloud.status, lookUp, lookUpGift]);
 
   const mine = useMemo(() => tradableCards(collection), [collection]);
   const tradableCardsRef = useRef(mine);
@@ -145,6 +183,18 @@ export default function TradesPage() {
       (text) => setSendError(`L'offre n'a pas pu être envoyée : ${text}`),
     );
 
+  const offer = (id: number) =>
+    giftPlayer &&
+    act(
+      { type: "gift", to: giftPlayer.username, id },
+      () => {
+        setGiftPlayer(null);
+        setGiftName("");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      },
+      (text) => setGiftError(`La carte n'a pas pu être offerte : ${text}`),
+    );
+
   if (!ready) return <h1>Échanges</h1>;
 
   const header = (
@@ -168,6 +218,9 @@ export default function TradesPage() {
   }
 
   const canSend = player && total(give) > 0 && total(want) > 0 && !busy;
+  const used = list?.giftsUsed ?? { day: 0, week: 0, month: 0 };
+  const blocked = giftBlocked(used);
+  const history = list?.history.filter((t) => !isGift(t) || t.status === "accepted") ?? [];
 
   return (
     <>
@@ -189,6 +242,37 @@ export default function TradesPage() {
           Pour échanger, <Link href="/profil">choisis d&apos;abord ton nom d&apos;utilisateur</Link> : c&apos;est avec ce nom que les
           autres joueurs te trouvent.
         </p>
+      )}
+
+      {freshGifts.length > 0 && (
+        <div className="gift-fresh" role="status">
+          <span className="gift-fresh-icon" aria-hidden="true">🎁</span>
+          <div>
+            {freshGifts.slice(0, 3).map((g) => (
+              <p key={g.id}>
+                <strong>{g.other}</strong> t&apos;a offert <strong>{g.give[0]?.card.name}</strong>
+                {g.give[0]?.isNew ? " : une nouvelle carte pour ton album !" : " (tu l'avais déjà : un doublon de plus)."}
+              </p>
+            ))}
+            {freshGifts.length > 3 && <p className="muted small">… et {freshGifts.length - 3} autres cadeaux.</p>}
+          </div>
+        </div>
+      )}
+
+      {list?.giftsReceived && list.giftsReceived.length > 0 && (
+        <section className="panel">
+          <h2>Cadeaux reçus <span className="muted small">· 30 derniers jours</span></h2>
+          <ul className="trade-offers">
+            {list.giftsReceived.map((g) => (
+              <li key={g.id} className="trade-offer">
+                <p>
+                  🎁 De <strong>{g.other}</strong> <span className="muted small">· {dateFr(g.createdAt)}</span>
+                </p>
+                <Items items={g.give} giftBadge />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* ---------- Offres reçues ---------- */}
@@ -220,6 +304,66 @@ export default function TradesPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {/* ---------- Offrir ---------- */}
+      <section className="panel" ref={giftRef}>
+        <h2>Offrir une carte</h2>
+        <p className="muted">
+          Fais plaisir à un autre joueur : offre-lui 1 exemplaire d&apos;un de tes doublons, sans rien demander en retour. Ton dernier
+          exemplaire reste toujours à toi.
+        </p>
+        <ul className="gift-quota" aria-label="Cadeaux déjà offerts">
+          <li className={used.day >= GIFT_LIMITS.day ? "full" : undefined}>Aujourd&apos;hui <strong>{used.day} / {GIFT_LIMITS.day}</strong></li>
+          <li className={used.week >= GIFT_LIMITS.week ? "full" : undefined}>Cette semaine <strong>{used.week} / {GIFT_LIMITS.week}</strong></li>
+          <li className={used.month >= GIFT_LIMITS.month ? "full" : undefined}>Ce mois-ci <strong>{used.month} / {GIFT_LIMITS.month}</strong></li>
+        </ul>
+        {blocked ? (
+          <p className="notice">{GIFT_BLOCKED_TEXT[blocked]}</p>
+        ) : (
+          <>
+            <form
+              className="trade-search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                lookUpGift(giftName);
+              }}
+            >
+              <PlayerSearch
+                value={giftName}
+                onChange={setGiftName}
+                onPick={(who) => {
+                  setGiftName(who);
+                  lookUpGift(who);
+                }}
+              />
+              <button type="submit" className="button ghost" disabled={busy || giftName.trim().length < 3}>
+                Choisir ce joueur
+              </button>
+            </form>
+            {giftError && (
+              <p className="notice" role="alert">
+                {giftError}
+              </p>
+            )}
+            {giftPlayer && (
+              <>
+                <h3 className="gift-title">Quelle carte offrir à {giftPlayer.username} ?</h3>
+                {mine.length === 0 ? (
+                  <p className="muted">Tu n&apos;as pas encore de doublon à offrir. Ouvre des boosters pour en avoir !</p>
+                ) : (
+                  <GiftPicker
+                    cards={mine}
+                    isNewForThem={giftPlayer.newForThem ? (id) => giftPlayer.newForThem!.includes(id) : undefined}
+                    who={giftPlayer.username}
+                    busy={busy}
+                    onOffer={offer}
+                  />
+                )}
+              </>
+            )}
+          </>
         )}
       </section>
 
@@ -320,11 +464,20 @@ export default function TradesPage() {
       )}
 
       {/* ---------- Historique ---------- */}
-      {list && list.history.length > 0 && (
+      {history.length > 0 && (
         <section className="panel">
           <h2>Derniers échanges</h2>
           <ul className="trade-offers">
-            {list.history.map((t) => (
+            {history.map((t) =>
+              isGift(t) ? (
+                <li key={t.id} className="trade-offer done">
+                  <p>
+                    🎁 {t.sent ? <>Offert à <strong>{t.other}</strong></> : <>Cadeau de <strong>{t.other}</strong></>}
+                    {t.resolvedAt && <span className="muted small"> · {dateFr(t.resolvedAt)}</span>}
+                  </p>
+                  <Items items={t.give} />
+                </li>
+              ) : (
               <li key={t.id} className="trade-offer done">
                 <p>
                   {t.sent ? <>À <strong>{t.other}</strong></> : <>De <strong>{t.other}</strong></>} · {STATUS[t.status]}
@@ -332,7 +485,8 @@ export default function TradesPage() {
                 </p>
                 <OfferSides youGive={t.sent ? t.give : t.want} youGet={t.sent ? t.want : t.give} />
               </li>
-            ))}
+              ),
+            )}
           </ul>
         </section>
       )}
@@ -340,8 +494,13 @@ export default function TradesPage() {
   );
 }
 
-/** isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »). */
-function Items({ items, isNew }: { items: TradeItem[]; isNew?: (id: number) => boolean }) {
+const GIFTS_SEEN_KEY = "raidly-cadeaux-vus";
+
+/**
+ * isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »).
+ * giftBadge : pour un cadeau reçu, dit si la carte était nouvelle au moment où on te l'a offerte (« Nouvelle » ou « Doublon »).
+ */
+function Items({ items, isNew, giftBadge }: { items: TradeItem[]; isNew?: (id: number) => boolean; giftBadge?: boolean }) {
   return (
     <ul className="trade-items">
       {items.map((it) => {
@@ -359,6 +518,7 @@ function Items({ items, isNew }: { items: TradeItem[]; isNew?: (id: number) => b
                 {isNew && !isNew(it.id) && " · Tu l'as déjà"}
               </span>
               {isNew?.(it.id) && <span className="badge-new">Nouvelle pour toi</span>}
+              {giftBadge && it.isNew !== undefined && (it.isNew ? <span className="badge-new">Nouvelle</span> : <span className="badge-dup">Doublon</span>)}
             </span>
           </li>
         );
@@ -461,6 +621,63 @@ function Picker({
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/** La liste de tes doublons, avec un bouton « Offrir » sur chacun (1 exemplaire). */
+function GiftPicker({
+  cards,
+  isNewForThem,
+  who,
+  busy,
+  onOffer,
+}: {
+  cards: TradeItem[];
+  isNewForThem?: (id: number) => boolean;
+  who: string;
+  busy: boolean;
+  onOffer: (id: number) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [onlyNew, setOnlyNew] = useState(false);
+  const shown = cards.filter(
+    (c) => (q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase())) && (!onlyNew || isNewForThem?.(c.id)),
+  );
+  return (
+    <div className="trade-picker">
+      <div className="gift-filters">
+        {cards.length > 8 && (
+          <input className="search-input" type="search" placeholder="Filtrer…" aria-label="Filtrer mes doublons" value={q} onChange={(e) => setQ(e.target.value)} />
+        )}
+        {isNewForThem && (
+          <label className="muted small">
+            <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} /> Seulement celles qu&apos;il n&apos;a pas
+          </label>
+        )}
+      </div>
+      <ul className="trade-pick-list">
+        {shown.slice(0, 60).map((c) => {
+          const r = rarityInfo(c.card.rarity);
+          return (
+            <li key={c.id}>
+              <span className="dot" style={{ background: r.color }} />
+              <span className="craft-name">
+                {c.card.name}
+                <span className="muted small"> · {r.label}</span>
+                {isNewForThem &&
+                  (isNewForThem(c.id) ? <span className="badge-new">Nouvelle pour {who}</span> : <span className="muted small"> · Il l&apos;a déjà</span>)}
+              </span>
+              <span className="muted small mono">{c.n} dispo</span>
+              <button type="button" className="button" disabled={busy} onClick={() => onOffer(c.id)} aria-label={`Offrir ${c.card.name} à ${who}`}>
+                Offrir
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="muted small">Aucune carte ne correspond.</li>}
+        {shown.length > 60 && <li className="muted small">… et {shown.length - 60} autres : filtre par nom.</li>}
+      </ul>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "./cards";
 import { EMPTY_COLLECTION, copies, type Collection } from "./data";
-import { applyTrade, itemsFrom, parseLines, parseTradeAction, tradableCards } from "./trades";
+import { GIFT_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, parseLines, parseTradeAction, tradableCards } from "./trades";
 
 const card = (id: number, rarity: Card["rarity"] = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, rarity, released: null });
 const coll = (cards: [number, number, number?][]): Collection => ({
@@ -82,5 +82,44 @@ describe("échanges", () => {
     const r = applyTrade(a, coll([[2, 2]]), { give: [{ id: 1, n: 1 }], want: [{ id: 2, n: 1 }] })!;
     expect(r.from.cards[1].finish).toBe("argent");
     expect(r.to.cards[1].finish).toBeUndefined();
+  });
+});
+
+describe("cadeaux", () => {
+  // mercredi 9 décembre 2026, 15 h à Paris
+  const now = Date.parse("2026-12-09T14:00:00Z");
+
+  it("compte les cadeaux du jour, de la semaine (depuis lundi) et du mois, heure de Paris", () => {
+    const used = giftsUsed(
+      [
+        "2026-12-09T08:00:00Z", // aujourd'hui
+        "2026-12-08T23:30:00Z", // 0 h 30 le 9 à Paris : aujourd'hui
+        "2026-12-07T10:00:00Z", // lundi : cette semaine
+        "2026-12-06T10:00:00Z", // dimanche : semaine d'avant, même mois
+        "2026-11-30T10:00:00Z", // mois d'avant
+      ],
+      now,
+    );
+    expect(used).toEqual({ day: 2, week: 3, month: 4 });
+  });
+
+  it("bloque à 1 par jour, 3 par semaine, 10 par mois", () => {
+    expect(giftBlocked({ day: 0, week: 0, month: 0 })).toBeNull();
+    expect(giftBlocked({ day: 1, week: 1, month: 1 })).toBe("day");
+    expect(giftBlocked({ day: 0, week: 3, month: 3 })).toBe("week");
+    expect(giftBlocked({ day: 0, week: 2, month: 10 })).toBe("month");
+    expect(GIFT_LIMITS).toEqual({ day: 1, week: 3, month: 10 });
+  });
+
+  it("accepte une demande de cadeau bien formée (ids négatifs compris) et refuse le reste", () => {
+    expect(parseTradeAction({ type: "gift", to: " DaftBoy ", id: -26845 })).toEqual({ type: "gift", to: "DaftBoy", id: -26845 });
+    expect(parseTradeAction({ type: "gift", to: "DaftBoy", id: 0 })).toBeNull();
+    expect(parseTradeAction({ type: "gift", to: "x", id: 3 })).toBeNull();
+    expect(parseTradeAction({ type: "gift", to: "DaftBoy", id: "3" })).toBeNull();
+  });
+
+  it("un cadeau est un échange sans contrepartie", () => {
+    expect(isGift({ want: [] })).toBe(true);
+    expect(isGift({ want: [{ id: 1, n: 1 }] })).toBe(false);
   });
 });
