@@ -32,7 +32,7 @@ export default function TradesPage() {
 
   // proposer un échange
   const [name, setName] = useState("");
-  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[] } | null>(null);
+  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[]; newForThem?: number[] } | null>(null);
   const [give, setGive] = useState<Picked>({});
   const [want, setWant] = useState<Picked>({});
 
@@ -52,7 +52,7 @@ export default function TradesPage() {
     const q = who.trim();
     if (!USERNAME.test(q)) return setMessage({ text: "Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).", ok: false });
     setBusy(true);
-    const res = await tradesRequest<{ username: string; cards: TradeItem[] }>(`?joueur=${encodeURIComponent(q)}`);
+    const res = await tradesRequest<{ username: string; cards: TradeItem[]; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
     setBusy(false);
     setWant({});
     setSendError(null);
@@ -216,6 +216,9 @@ export default function TradesPage() {
                 cards={mine}
                 picked={give}
                 onChange={setGive}
+                markMissing={player.newForThem ? (id) => player.newForThem!.includes(id) : undefined}
+                missingLabel={`Nouvelle pour ${player.username}`}
+                ownedLabel="Il l'a déjà"
               />
               <Picker
                 title={`Tu veux (cartes de ${player.username})`}
@@ -224,6 +227,7 @@ export default function TradesPage() {
                 picked={want}
                 onChange={setWant}
                 markMissing={(id) => !collection.cards[id]}
+                missingLabel="Nouvelle pour toi"
               />
             </div>
             <p className="muted small">
@@ -332,14 +336,19 @@ function Picker({
   picked,
   onChange,
   markMissing,
+  missingLabel,
+  ownedLabel,
 }: {
   title: string;
   empty: string;
   cards: TradeItem[];
   picked: Picked;
   onChange: (p: Picked) => void;
-  /** cartes que tu n'as pas encore : signalées « Nouvelle pour toi » */
+  /** cartes que celui qui les reçoit n'a pas encore : signalées par un badge */
   markMissing?: (id: number) => boolean;
+  missingLabel?: string;
+  /** petit texte pour les cartes qu'il a déjà (sinon rien) */
+  ownedLabel?: string;
 }) {
   const [q, setQ] = useState("");
   const shown = cards.filter((c) => q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -374,7 +383,12 @@ function Picker({
                   <span className="dot" style={{ background: r.color }} />
                   <span className="craft-name">
                     {c.card.name}
-                    {markMissing?.(c.id) && <span className="badge-new">Nouvelle pour toi</span>}
+                    {markMissing &&
+                      (markMissing(c.id) ? (
+                        <span className="badge-new">{missingLabel}</span>
+                      ) : (
+                        ownedLabel && <span className="muted small"> · {ownedLabel}</span>
+                      ))}
                   </span>
                   <span className="muted small mono">{c.n} dispo</span>
                   <span className="stepper">
