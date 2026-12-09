@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
+import { Icon } from "@/components/Icon";
 import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { useStore } from "@/lib/store";
@@ -246,7 +247,7 @@ export default function TradesPage() {
 
       {freshGifts.length > 0 && (
         <div className="gift-fresh" role="status">
-          <span className="gift-fresh-icon" aria-hidden="true">🎁</span>
+          <span className="gift-fresh-icon"><Icon name="gift" size={28} /></span>
           <div>
             {freshGifts.slice(0, 3).map((g) => (
               <p key={g.id}>
@@ -266,7 +267,7 @@ export default function TradesPage() {
             {list.giftsReceived.map((g) => (
               <li key={g.id} className="trade-offer">
                 <p>
-                  🎁 De <strong>{g.other}</strong> <span className="muted small">· {dateFr(g.createdAt)}</span>
+                  <Icon name="gift" size={16} className="gift-inline" /> De <strong>{g.other}</strong> <span className="muted small">· {dateFr(g.createdAt)}</span>
                 </p>
                 <Items items={g.give} giftBadge />
               </li>
@@ -472,7 +473,7 @@ export default function TradesPage() {
               isGift(t) ? (
                 <li key={t.id} className="trade-offer done">
                   <p>
-                    🎁 {t.sent ? <>Offert à <strong>{t.other}</strong></> : <>Cadeau de <strong>{t.other}</strong></>}
+                    <Icon name="gift" size={16} className="gift-inline" /> {t.sent ? <>Offert à <strong>{t.other}</strong></> : <>Cadeau de <strong>{t.other}</strong></>}
                     {t.resolvedAt && <span className="muted small"> · {dateFr(t.resolvedAt)}</span>}
                   </p>
                   <Items items={t.give} />

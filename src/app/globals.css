@@ -1275,7 +1275,9 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .gift-filters label { display: inline-flex; gap: 0.35rem; align-items: center; }
 .gift-fresh { display: flex; gap: 0.8rem; align-items: center; padding: 0.9rem 1rem; margin: 1rem 0; border: 1px solid var(--primary-line); background: var(--primary-soft); border-radius: var(--radius); animation: gift-pop 0.5s ease-out; }
 .gift-fresh p { margin: 0.1rem 0; }
-.gift-fresh-icon { font-size: 2rem; line-height: 1; }
+.gift-fresh-icon { display: inline-flex; color: var(--primary); flex: none; }
+.gift-inline { vertical-align: -3px; color: var(--primary); }
+.rank-gift .icon { vertical-align: -2px; }
 @keyframes gift-pop { from { transform: scale(0.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gift-fresh { animation: none; } }
 @media (max-width: 720px) {
