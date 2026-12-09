@@ -122,6 +122,22 @@ describe("POST /api/cartes/action", () => {
     expect((await call({ type: "claimQuest", id: "all", period: "week" })).status).toBe(409);
   });
 
+  it("refuse une quête bonus tant que les quêtes de la période ne sont pas finies", async () => {
+    expect((await call({ type: "claimQuest", id: "bonus-all" })).status).toBe(409);
+    expect((await call({ type: "claimQuest", id: "bonus-opened", period: "month" })).status).toBe(409);
+  });
+
+  it("donne un palier de défi atteint une seule fois", async () => {
+    db.ratings = { total: 30, rated: { day: 0, week: 0, month: 0 } };
+    const res = await call({ type: "claimChallenge", id: "notes" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).reward).toEqual({ packs: 1, coins: 50 });
+    // palier suivant : 50 jeux notés, pas encore
+    expect((await call({ type: "claimChallenge", id: "notes" })).status).toBe(409);
+    expect((await call({ type: "claimChallenge", id: "album" })).status).toBe(409);
+    expect((await call({ type: "claimChallenge", id: "triche" })).status).toBe(400);
+  });
+
   it("garde au plus 3 boosters de l'ancien système « tous les 3 jeux notés »", async () => {
     db.ratings = { total: 60, rated: { day: 0, week: 0, month: 0 } };
     for (let i = 0; i < 8; i++) expect((await call({ type: "booster" })).status).toBe(200);

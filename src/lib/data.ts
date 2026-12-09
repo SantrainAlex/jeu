@@ -1,5 +1,6 @@
 import type { Card } from "./cards";
 import type { AdventState } from "./advent";
+import type { ChallengeId } from "./challenges";
 import type { QuestState } from "./quests";
 import type { Genre } from "./types";
 
@@ -67,6 +68,8 @@ export type Collection = {
   seasonRewards?: string[];
   /** calendrier de l'Avent : cases ouvertes cette année */
   advent?: AdventState;
+  /** défis : nombre de paliers déjà récupérés pour chaque défi */
+  challenges?: Partial<Record<ChallengeId, number>>;
 };
 
 export type Data = { profile: Profile; ratings: Record<string, Rating>; collection: Collection };
