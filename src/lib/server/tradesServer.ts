@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
-import { EXPIRE_MS, TRADE_LIMITS, applyTrade, itemsFrom, tradableCards, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
+import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import { loadCards } from "./cardsServer";
 
 export class TradeError extends Error {
@@ -66,6 +66,75 @@ export async function searchPlayers(sb: SupabaseClient, me: string, text: string
   return { players: found.map((p) => ({ username: p.username, score: score.get(p.user_id) ?? 0 })) };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Combien de cadeaux tu as offerts ce jour, cette semaine et ce mois (heure de Paris). En cours d'envoi compris. */
+async function giftsSent(sb: SupabaseClient, me: string): Promise<Record<GiftPeriod, number>> {
+  const { data, error } = await sb
+    .from("card_trades")
+    .select("want, created_at")
+    .eq("from_user", me)
+    .in("status", ["pending", "accepted"])
+    .gte("created_at", new Date(Date.now() - 32 * DAY_MS).toISOString())
+    .limit(500);
+  if (error) throw error;
+  return giftsUsed((data ?? []).filter((r) => isGift(r as { want: unknown[] })).map((r) => r.created_at as string));
+}
+
+/** Offrir 1 exemplaire d'un de ses doublons à un autre joueur (1 par jour, 3 par semaine, 10 par mois). */
+async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: number): Promise<{ message: string; collection?: Collection }> {
+  if (!(await usernameOf(sb, me))) throw new TradeError("Choisis d'abord ton nom d'utilisateur dans ton profil, pour que l'autre joueur sache qui lui offre la carte.", 400);
+  const target = await findPlayer(sb, to);
+  if (!target) throw new TradeError("Aucun joueur ne porte ce nom.", 404);
+  if (target.userId === me) throw new TradeError("Tu ne peux pas t'offrir une carte à toi-même.", 400);
+
+  const blocked = giftBlocked(await giftsSent(sb, me));
+  if (blocked) throw new TradeError(GIFT_BLOCKED_TEXT[blocked], 429);
+
+  const [mine, theirs] = await Promise.all([loadCards(sb, me), loadCards(sb, target.userId)]);
+  const items = itemsFrom(mine.collection, [{ id: cardId, n: 1 }]);
+  if (!items) throw new TradeError("Tu n'as plus de doublon de cette carte : ton dernier exemplaire reste toujours à toi.");
+  // on retient si la carte était nouvelle pour lui, pour l'afficher dans ses « Cadeaux reçus »
+  const give = items.map((it) => ({ ...it, isNew: !theirs.collection.cards[it.id] }));
+
+  // on enregistre le cadeau d'abord, puis on recompte : deux envois en même temps ne peuvent pas dépasser la limite
+  const { data: row, error } = await sb.from("card_trades").insert({ from_user: me, to_user: target.userId, give, want: [] }).select("id").single();
+  if (error) throw error;
+  const cancel = () => sb.from("card_trades").update({ status: "cancelled", resolved_at: new Date().toISOString() }).eq("id", row.id).eq("status", "pending");
+  const over = giftBlocked(Object.fromEntries(Object.entries(await giftsSent(sb, me)).map(([p, n]) => [p, n - 1])) as Record<GiftPeriod, number>);
+  if (over) {
+    await cancel();
+    throw new TradeError(GIFT_BLOCKED_TEXT[over], 429);
+  }
+
+  const lines = { give: [{ id: cardId, n: 1 }], want: [] };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [from, dest] = attempt === 0 ? [mine, theirs] : await Promise.all([loadCards(sb, me), loadCards(sb, target.userId)]);
+    const done = applyTrade(from.collection, dest.collection, lines);
+    if (!done) {
+      await cancel();
+      throw new TradeError("Tu n'as plus de doublon de cette carte : ton dernier exemplaire reste toujours à toi.");
+    }
+    const { data: res, error: e } = await sb.rpc("apply_trade", {
+      trade: row.id,
+      from_id: me,
+      from_version: from.version,
+      from_coll: done.from,
+      to_id: target.userId,
+      to_version: dest.version,
+      to_coll: done.to,
+    });
+    if (e) {
+      await cancel();
+      throw e;
+    }
+    if (res === "ok") return { message: `Carte offerte à ${target.username} ! 🎁`, collection: done.from };
+    if (res === "closed") throw new TradeError("Le cadeau n'a pas pu être envoyé, réessaie.");
+  }
+  await cancel();
+  throw new TradeError("Trop de changements en même temps, réessaie.");
+}
+
 /** Les offres restées sans réponse trop longtemps passent en « expirée ». */
 async function expireOld(sb: SupabaseClient, userId: string) {
   const limit = new Date(Date.now() - EXPIRE_MS).toISOString();
@@ -102,13 +171,19 @@ export async function playerCards(sb: SupabaseClient, me: string, name: string) 
 /** Tes offres reçues et envoyées en attente, et les 10 dernières terminées. */
 export async function listTrades(sb: SupabaseClient, me: string): Promise<TradesList> {
   await expireOld(sb, me);
-  const [pending, done] = await Promise.all([
-    sb.from("card_trades").select(COLS).eq("status", "pending").or(`from_user.eq.${me},to_user.eq.${me}`).order("created_at", { ascending: false }).limit(TRADE_LIMITS.openReceived + TRADE_LIMITS.openSent),
+  const [pending, done, gifts, used] = await Promise.all([
+    sb.from("card_trades").select(COLS).eq("status", "pending").or(`from_user.eq.${me},to_user.eq.${me}`).order("created_at", { ascending: false }).limit(TRADE_LIMITS.openReceived + TRADE_LIMITS.openSent + 5),
     sb.from("card_trades").select(COLS).neq("status", "pending").or(`from_user.eq.${me},to_user.eq.${me}`).order("resolved_at", { ascending: false }).limit(10),
+    sb.from("card_trades").select(COLS).eq("status", "accepted").eq("to_user", me).gte("created_at", new Date(Date.now() - 30 * DAY_MS).toISOString()).order("created_at", { ascending: false }).limit(60),
+    giftsSent(sb, me),
   ]);
   if (pending.error) throw pending.error;
   if (done.error) throw done.error;
-  const rows = [...(pending.data as TradeRow[]), ...(done.data as TradeRow[])];
+  if (gifts.error) throw gifts.error;
+  // un cadeau en cours d'envoi (quelques millisecondes) n'est pas une offre à laquelle répondre
+  const open = (pending.data as TradeRow[]).filter((r) => !isGift(r));
+  const received = (gifts.data as TradeRow[]).filter(isGift).slice(0, 20);
+  const rows = [...open, ...(done.data as TradeRow[]), ...received];
 
   const ids = [...new Set([me, ...rows.flatMap((r) => [r.from_user, r.to_user])])];
   const { data: profiles, error } = await sb.from("profiles").select("user_id, username").in("user_id", ids);
@@ -129,18 +204,22 @@ export async function listTrades(sb: SupabaseClient, me: string): Promise<Trades
       expiresAt: new Date(Date.parse(r.created_at) + EXPIRE_MS).toISOString(),
     };
   };
-  const open = (pending.data as TradeRow[]).map(view);
+  const openViews = open.map(view);
   return {
     username: names.get(me) ?? null,
-    received: open.filter((t) => !t.sent),
-    sent: open.filter((t) => t.sent),
+    received: openViews.filter((t) => !t.sent),
+    sent: openViews.filter((t) => t.sent),
     history: (done.data as TradeRow[]).map(view),
+    giftsReceived: received.map(view),
+    giftsUsed: used,
   };
 }
 
 /** Fait une action d'échange. Renvoie ta collection à jour quand elle a changé (échange accepté). */
 export async function runTrade(sb: SupabaseClient, me: string, action: TradeAction): Promise<{ message: string; collection?: Collection }> {
   await expireOld(sb, me);
+
+  if (action.type === "gift") return sendGift(sb, me, action.to, action.id);
 
   if (action.type === "propose") {
     if (!(await usernameOf(sb, me))) throw new TradeError("Choisis d'abord ton nom d'utilisateur dans ton profil, pour que l'autre joueur sache qui propose.", 400);

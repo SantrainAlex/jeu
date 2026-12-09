@@ -83,6 +83,11 @@ export default function LeaderboardPage() {
                           Échanger
                         </Link>
                       )}
+                      {cloud.status === "signedIn" && r.username && me?.username !== r.username && (
+                        <Link className="rank-trade rank-gift" href={`/cartes/echanges?offrir=${encodeURIComponent(r.username)}`}>
+                          🎁 Offrir
+                        </Link>
+                      )}
                     </td>
                     <td className="num">{fmt(r.score)}</td>
                   </tr>
