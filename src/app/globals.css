@@ -669,6 +669,14 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .quest-bar { height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
 .quest-bar span { display: block; height: 100%; border-radius: inherit; background: var(--raid); transition: width 0.4s var(--ease); }
 .quest.done .quest-bar span { background: var(--gg); }
+.bonus-head { display: flex; align-items: baseline; gap: 0.4rem 0.9rem; flex-wrap: wrap; margin-top: 1.6rem; }
+.bonus-head h3 { margin: 0; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ink); }
+.bonus-head .small { margin: 0; }
+.quest-list.bonus { margin-top: 0.75rem; }
+.quest-list.bonus .quest:not(.locked) { border-color: var(--line); }
+.quest-list.bonus .quest.done { border-color: var(--gg); }
+.quest.locked { opacity: 0.55; }
+.quest.locked .quest-bar span { background: var(--ink-muted); }
 .quest-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
 @media (max-width: 560px) {
   .quests { padding: 1.1rem; }

@@ -25,8 +25,11 @@ import { runCardAction } from "@/lib/cardClient";
 import { coins } from "@/lib/data";
 import { BOOSTER_PRICE } from "@/lib/workshop";
 import { cloudEnabled, getVitrailsLeft, useCloud } from "@/lib/cloud";
+import { challengeBoard, type ChallengeId, type ChallengeView } from "@/lib/challenges";
 import {
   PERIODS,
+  bonusBoard,
+  bonusUnlocked,
   msUntilPeriodEnd,
   periodInfo,
   questBoard,
@@ -90,7 +93,11 @@ export default function CardsPage() {
     Period,
     QuestView[]
   >;
-  const [claiming, setClaiming] = useState<QuestId | null>(null);
+  const bonusBoards = Object.fromEntries(
+    PERIODS.map((p) => [p.id, { quests: bonusBoard(collection, rated[p.id], now, p.id), unlocked: bonusUnlocked(collection, p.id, now) }]),
+  ) as Record<Period, BonusView>;
+  const challenges = challengeBoard(collection, ratingsCount);
+  const [claiming, setClaiming] = useState<string | null>(null);
   const [questMsg, setQuestMsg] = useState<string | null>(null);
   const vitrailsLeft = cloudEnabled ? (onlineLeft ?? VITRAIL_TOTAL) : Math.max(0, VITRAIL_TOTAL - collection.vitrailsGiven);
   const signedOutWithAccounts = cloudEnabled && cloud.status !== "signedIn";
@@ -179,6 +186,17 @@ export default function CardsPage() {
     setClaiming(id);
     // avec les comptes, c'est le serveur qui vérifie que la quête est finie et donne la récompense
     const res = await runCardAction({ type: "claimQuest", id, period }, pool.cards);
+    setClaiming(null);
+    if ("error" in res) setQuestMsg(res.error);
+    else if (res.reward) setQuestMsg(`Récompense reçue : ${rewardLabel(res.reward)} !`);
+  };
+
+  const claimDefi = async (id: ChallengeId) => {
+    if (!pool || claiming) return;
+    setQuestMsg(null);
+    setClaiming(`defi-${id}`);
+    // le serveur vérifie que le palier est atteint (cartes, boosters, notes) avant de donner la récompense
+    const res = await runCardAction({ type: "claimChallenge", id }, pool.cards);
     setClaiming(null);
     if ("error" in res) setQuestMsg(res.error);
     else if (res.reward) setQuestMsg(`Récompense reçue : ${rewardLabel(res.reward)} !`);
@@ -322,18 +340,21 @@ export default function CardsPage() {
             <Icon name="recycle" size={16} /> Tes doublons servent à l&apos;<Link href="/cartes/atelier">atelier</Link> : recycle-les en pièces, fabrique
             les cartes qui te manquent ou passe-les en argent et en or. Avec {BOOSTER_PRICE} pièces, tu peux aussi acheter un booster
           </li>
-          <li><Icon name="check" size={16} /> Termine les quêtes du jour, de la semaine et du mois (juste en dessous) pour gagner des boosters et des pièces en plus</li>
+          <li><Icon name="check" size={16} /> Termine les quêtes du jour, de la semaine et du mois (juste en dessous) pour gagner des boosters et des pièces en plus. Tout fini ? Des quêtes bonus plus dures se débloquent, et les défis t&apos;attendent</li>
         </ul>
       </section>
 
       <QuestPanel
         boards={boards}
+        bonus={bonusBoards}
+        challenges={challenges}
         now={now}
         message={questMsg}
         claiming={claiming}
         disabled={!ready || !pool || signedOutWithAccounts}
         signedOut={signedOutWithAccounts && cloud.status === "signedOut"}
         onClaim={claim}
+        onClaimDefi={claimDefi}
       />
 
       <PromoCodeForm />
@@ -412,80 +433,153 @@ const RESET_TEXT: Record<Period, string> = {
   month: "Les quêtes du mois changent le 1er de chaque mois à minuit.",
 };
 
-/** Les quêtes du jour, de la semaine et du mois (onglets) : avancement, récompense, et bouton pour la récupérer. */
+type BonusView = { quests: QuestView[]; unlocked: boolean };
+type Tab = Period | "defis";
+
+/**
+ * Les quêtes du jour, de la semaine et du mois (onglets), avec leurs quêtes bonus qui se débloquent
+ * quand tout est fini, et l'onglet des défis (objectifs pour toujours, par paliers).
+ */
 function QuestPanel(props: {
   boards: Record<Period, QuestView[]>;
+  bonus: Record<Period, BonusView>;
+  challenges: ChallengeView[];
   now: number;
   message: string | null;
-  claiming: QuestId | null;
+  claiming: string | null;
   disabled: boolean;
   signedOut: boolean;
   onClaim: (period: Period, id: QuestId) => void;
+  onClaimDefi: (id: ChallengeId) => void;
 }) {
-  const { boards, now, message, claiming, disabled, signedOut, onClaim } = props;
-  const [period, setPeriod] = useState<Period>("day");
-  const quests = boards[period];
-  const info = periodInfo(period);
-  const ready = (p: Period) => boards[p].filter((q) => q.done && !q.claimed).length;
+  const { boards, bonus, challenges, now, message, claiming, disabled, signedOut, onClaim, onClaimDefi } = props;
+  const [tab, setTab] = useState<Tab>("day");
+  const readyIn = (list: { done: boolean; claimed: boolean }[]) => list.filter((q) => q.done && !q.claimed).length;
+  const ready = (p: Tab) =>
+    p === "defis"
+      ? challenges.filter((c) => c.done && !c.finished).length
+      : readyIn(boards[p]) + (bonus[p].unlocked ? readyIn(bonus[p].quests) : 0);
+  const tabs: { id: Tab; tab: string }[] = [...PERIODS, { id: "defis", tab: "Défis" }];
+  const busy = disabled || claiming !== null;
+
   return (
     <section className="quests" aria-labelledby="quests-title">
       <div className="quests-head">
         <h2 id="quests-title">Quêtes</h2>
-        <span className="muted small mono">Nouvelles quêtes dans {untilLabel(msUntilPeriodEnd(period, now))}</span>
+        {tab !== "defis" && <span className="muted small mono">Nouvelles quêtes dans {untilLabel(msUntilPeriodEnd(tab, now))}</span>}
       </div>
       <div className="quest-tabs" role="tablist" aria-label="Période des quêtes">
-        {PERIODS.map((p) => (
+        {tabs.map((p) => (
           <button
             key={p.id}
             type="button"
             role="tab"
-            aria-selected={p.id === period}
-            className={p.id === period ? "quest-tab active" : "quest-tab"}
-            onClick={() => setPeriod(p.id)}
+            aria-selected={p.id === tab}
+            className={p.id === tab ? "quest-tab active" : "quest-tab"}
+            onClick={() => setTab(p.id)}
           >
             {p.tab}
             {ready(p.id) > 0 && <span className="quest-dot" aria-label={`${ready(p.id)} à récupérer`}>{ready(p.id)}</span>}
           </button>
         ))}
       </div>
-      <p className="muted small">
-        {RESET_TEXT[period]} Chaque récompense se récupère une seule fois.
-      </p>
-      {message && <p className="notice">{message}</p>}
-      <ul className="quest-list" role="tabpanel" aria-label={`Quêtes ${info.of}`}>
-        {quests.map((q) => (
-          <li key={q.id} className={q.claimed ? "quest claimed" : q.done ? "quest done" : "quest"}>
-            <span className="quest-icon" aria-hidden="true"><Icon name={q.icon} size={22} /></span>
-            <div className="quest-body">
-              <strong>{q.label}</strong>
-              <div className="quest-bar" role="progressbar" aria-valuemin={0} aria-valuemax={q.goal} aria-valuenow={q.progress} aria-label={q.label}>
-                <span style={{ width: `${(100 * q.progress) / q.goal}%` }} />
-              </div>
-              <span className="muted small">
-                {q.progress}/{q.goal} · récompense : {rewardLabel(q.reward)}
-              </span>
-            </div>
-            {q.claimed ? (
-              <span className="quest-ok"><Icon name="check" size={16} strokeWidth={2.5} /> Récupérée</span>
-            ) : (
-              <button
-                type="button"
-                className={q.done ? "button" : "button ghost"}
-                disabled={!q.done || disabled || claiming !== null}
-                onClick={() => onClaim(period, q.id)}
-              >
-                {claiming === q.id ? "…" : "Récupérer"}
-              </button>
+      {tab === "defis" ? (
+        <>
+          <p className="muted small">
+            Les défis ne repartent jamais à zéro. Chaque palier atteint se récupère une fois, puis le suivant, plus dur, apparaît.
+          </p>
+          {message && <p className="notice">{message}</p>}
+          <ul className="quest-list" role="tabpanel" aria-label="Défis">
+            {challenges.map((c) => (
+              <QuestRow
+                key={c.id}
+                quest={{ ...c, claimed: c.finished }}
+                extra={c.finished ? `Les ${c.tiers} paliers sont faits` : `Palier ${c.tier}/${c.tiers}`}
+                claimedLabel="Terminé"
+                pending={claiming === `defi-${c.id}`}
+                disabled={busy}
+                onClaim={() => onClaimDefi(c.id)}
+              />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <p className="muted small">
+            {RESET_TEXT[tab]} Chaque récompense se récupère une seule fois.
+          </p>
+          {message && <p className="notice">{message}</p>}
+          <ul className="quest-list" role="tabpanel" aria-label={`Quêtes ${periodInfo(tab).of}`}>
+            {boards[tab].map((q) => (
+              <QuestRow key={q.id} quest={q} pending={claiming === q.id} disabled={busy} onClaim={() => onClaim(tab, q.id)} />
+            ))}
+          </ul>
+          <div className="bonus-head">
+            <h3>
+              <Icon name="sparkle" size={18} /> Quêtes bonus
+            </h3>
+            {!bonus[tab].unlocked && (
+              <span className="muted small">Récupère « Termine toutes les quêtes {periodInfo(tab).of} » pour les débloquer.</span>
             )}
-          </li>
-        ))}
-      </ul>
+          </div>
+          <ul className={bonus[tab].unlocked ? "quest-list bonus" : "quest-list bonus locked"} aria-label={`Quêtes bonus ${periodInfo(tab).of}`}>
+            {bonus[tab].quests.map((q) => (
+              <QuestRow
+                key={q.id}
+                quest={q}
+                locked={!bonus[tab].unlocked}
+                pending={claiming === q.id}
+                disabled={busy}
+                onClaim={() => onClaim(tab, q.id)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
       {signedOut && (
         <p className="muted small">
           <Link href="/connexion">Connecte-toi</Link> pour faire les quêtes.
         </p>
       )}
     </section>
+  );
+}
+
+/** Une ligne de quête : icône, objectif, barre d'avancement, récompense et bouton « Récupérer ». */
+function QuestRow(props: {
+  quest: { icon: QuestView["icon"]; label: string; goal: number; progress: number; reward: QuestView["reward"]; done: boolean; claimed: boolean };
+  extra?: string;
+  claimedLabel?: string;
+  locked?: boolean;
+  pending: boolean;
+  disabled: boolean;
+  onClaim: () => void;
+}) {
+  const { quest: q, extra, claimedLabel = "Récupérée", locked, pending, disabled, onClaim } = props;
+  const state = locked ? "quest locked" : q.claimed ? "quest claimed" : q.done ? "quest done" : "quest";
+  return (
+    <li className={state}>
+      <span className="quest-icon" aria-hidden="true"><Icon name={locked ? "lock" : q.icon} size={22} /></span>
+      <div className="quest-body">
+        <strong>{q.label}</strong>
+        <div className="quest-bar" role="progressbar" aria-valuemin={0} aria-valuemax={q.goal} aria-valuenow={q.progress} aria-label={q.label}>
+          <span style={{ width: `${(100 * q.progress) / q.goal}%` }} />
+        </div>
+        <span className="muted small">
+          {extra && `${extra} · `}
+          {q.progress}/{q.goal} · récompense : {rewardLabel(q.reward)}
+        </span>
+      </div>
+      {locked ? (
+        <span className="quest-ok"><Icon name="lock" size={16} /> Verrouillée</span>
+      ) : q.claimed ? (
+        <span className="quest-ok"><Icon name="check" size={16} strokeWidth={2.5} /> {claimedLabel}</span>
+      ) : (
+        <button type="button" className={q.done ? "button" : "button ghost"} disabled={!q.done || disabled} onClick={onClaim}>
+          {pending ? "…" : "Récupérer"}
+        </button>
+      )}
+    </li>
   );
 }
 

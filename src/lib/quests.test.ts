@@ -17,6 +17,7 @@ import {
   recordWorkshop,
   withLegacyBonus,
 } from "./quests";
+import * as quests from "./quests";
 
 // 26 novembre 2026, 12 h à Paris (11 h UTC en hiver)
 const NOON = new Date("2026-11-26T11:00:00Z").getTime();
@@ -184,5 +185,52 @@ describe("quêtes de la semaine et du mois", () => {
     };
     expect(ratedIn(ratings, "week", NOON)).toBe(1);
     expect(ratedIn(ratings, "month", NOON)).toBe(3);
+  });
+});
+
+describe("quêtes bonus", () => {
+  const { bonusQuestsFor, bonusBoard, bonusUnlocked, BONUS_PER_PERIOD } = quests;
+  it("tire 2 quêtes bonus plus dures, différentes des quêtes normales quand c'est possible", () => {
+    for (const period of ["day", "week", "month"] as const) {
+      for (const key of ["2026-12-01", "2026-12-07", "2026-12"]) {
+        const normal = questsFor(period, key);
+        const bonus = bonusQuestsFor(period, key);
+        expect(bonus).toHaveLength(BONUS_PER_PERIOD + 1);
+        expect(bonus.at(-1)!.id).toBe("bonus-all");
+        for (const b of bonus.slice(0, -1)) {
+          expect(normal.some((n) => `bonus-${n.id}` === b.id)).toBe(false);
+          expect(b.goal).toBeGreaterThan(0);
+        }
+        expect(bonusQuestsFor(period, key)).toEqual(bonus);
+      }
+    }
+  });
+
+  it("restent verrouillées tant que « termine toutes les quêtes » n'est pas récupérée", () => {
+    let c: Collection = { ...EMPTY_COLLECTION, extraPacks: 0 };
+    // beaucoup d'activité : tout est fini, quêtes normales et bonus
+    for (let i = 0; i < 20; i++) c = recordBooster(c, [card(i, "rare"), card(100 + i, "rare"), card(200 + i)], NOON);
+    for (let i = 0; i < 5; i++) c = recordWorkshop(c, 5, NOON);
+    const bonus = bonusBoard(c, 20, NOON).filter((q) => q.id !== "bonus-all");
+    expect(bonus.every((q) => q.done)).toBe(true);
+    expect(bonusUnlocked(c, "day", NOON)).toBe(false);
+    expect(claimQuest(c, bonus[0].id, 20, NOON)).toBeNull();
+
+    for (const q of questBoard(c, 20, NOON)) {
+      const r = claimQuest(c, q.id, 20, NOON);
+      expect(r).not.toBeNull();
+      c = r!.collection;
+    }
+    expect(bonusUnlocked(c, "day", NOON)).toBe(true);
+    const before = c.extraPacks ?? 0;
+    for (const q of bonusBoard(c, 20, NOON)) {
+      const r = claimQuest(c, q.id, 20, NOON);
+      expect(r).not.toBeNull();
+      c = r!.collection;
+      expect(claimQuest(c, q.id, 20, NOON)).toBeNull();
+    }
+    expect(c.extraPacks).toBeGreaterThan(before);
+    // le lendemain, tout est de nouveau verrouillé
+    expect(bonusUnlocked(c, "day", NOON + 24 * H)).toBe(false);
   });
 });
