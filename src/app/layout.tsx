@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { CardArrivals } from "@/components/CardArrivals";
 import { CloudStarter } from "@/components/CloudStarter";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { RewardFx } from "@/components/RewardFx";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </footer>
         <InstallPrompt />
         <RewardFx />
+        <CardArrivals />
       </body>
     </html>
   );

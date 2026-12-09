@@ -194,6 +194,9 @@ export type TradeView = {
   expiresAt: string;
 };
 
+/** Des cartes reçues d'un autre joueur (cadeau, ou ton offre qu'il a acceptée), pour l'animation d'arrivée. */
+export type Arrival = { id: string; kind: "gift" | "trade"; from: string; cards: TradeItem[]; at: string };
+
 export type TradesList = {
   username: string | null;
   received: TradeView[];

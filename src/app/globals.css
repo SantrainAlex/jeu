@@ -1476,3 +1476,43 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .advent-cards .advent-card:hover { z-index: 1; }
 .advent-cards.n2 .advent-kind, .advent-cards.n3 .advent-kind { font-size: 0.55rem; padding: 0 3px; }
 .advent-box.ready .advent-bonus { top: auto; bottom: 6px; }
+
+/* ---------- Carte reçue d'un autre joueur (cadeau ou échange accepté), sur toutes les pages ---------- */
+.arrival { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
+.arrival-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg, #13110e) 72%, transparent); backdrop-filter: blur(3px); animation: arrival-fade 0.3s var(--ease) both; }
+.arrival.leaving .arrival-backdrop { animation: arrival-fade 0.5s var(--ease) reverse forwards; }
+.arrival-box {
+  position: relative; width: min(360px, 100%); display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 20px 20px 18px; background: var(--surface); color: var(--ink); border: 2px solid var(--primary-line);
+  border-radius: var(--radius-sticker); box-shadow: var(--shadow-pop); animation: fx-pop-in 0.35s var(--ease) both;
+}
+.arrival.leaving .arrival-box > :not(.arrival-stage) { opacity: 0; transition: opacity 0.2s; }
+.arrival.leaving .arrival-box { background: transparent; border-color: transparent; box-shadow: none; transition: background 0.3s, border-color 0.3s, box-shadow 0.3s; }
+.arrival-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--primary); font: 600 0.72rem/1 var(--font-mono), monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+.arrival-title { margin: 0; font-size: 1.3rem; line-height: 1.2; }
+.arrival-stage { position: relative; width: 170px; display: grid; place-items: center; margin: 6px 0; }
+.arrival-card { width: 150px; position: relative; z-index: 1; }
+.arrival-card .tcard { width: 100%; pointer-events: none; }
+.arrival-card.falling { animation: arrival-fall 0.9s cubic-bezier(.2,.9,.3,1.15) both; }
+.arrival-rays {
+  position: absolute; inset: -60px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--primary) 30%, transparent) 0 10deg, transparent 10deg 24deg);
+  mask: radial-gradient(circle, #000 25%, transparent 68%); -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%);
+  animation: arrival-spin 9s linear infinite, arrival-fade 0.6s 0.7s var(--ease) both;
+}
+.arrival.leaving .arrival-rays { opacity: 0; transition: opacity 0.2s; }
+.arrival-name { margin: 0; }
+.arrival-actions { justify-content: center; }
+@keyframes arrival-fall {
+  0% { transform: translateY(-110vh) rotate(-30deg) scale(0.7); }
+  70% { transform: translateY(8px) rotate(4deg) scale(1.04); }
+  100% { transform: none; }
+}
+@keyframes arrival-spin { to { transform: rotate(360deg); } }
+@keyframes arrival-fade { from { opacity: 0; } }
+@keyframes fx-pop-in { from { opacity: 0; transform: scale(0.9); } }
+.arrival-bump { animation: arrival-bump 0.5s var(--ease); }
+@keyframes arrival-bump { 30% { transform: scale(1.25); color: var(--primary); } 60% { transform: scale(0.95); } }
+@media (prefers-reduced-motion: reduce) {
+  .arrival-card.falling, .arrival-rays, .arrival-box, .arrival-backdrop, .arrival-bump { animation: none !important; }
+}

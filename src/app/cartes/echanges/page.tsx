@@ -7,7 +7,6 @@ import { Icon } from "@/components/Icon";
 import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { useStore } from "@/lib/store";
-import { playFanfare } from "@/lib/rewardFx";
 import { GIFT_BLOCKED_TEXT, GIFT_LIMITS, TRADE_LIMITS, USERNAME, giftBlocked, isGift, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
 
 type Picked = Record<number, number>;
@@ -57,8 +56,8 @@ export default function TradesPage() {
       const seen = localStorage.getItem(GIFTS_SEEN_KEY) ?? "";
       const fresh = (res.giftsReceived ?? []).filter((g) => g.createdAt > seen);
       if (fresh.length) {
+        // la fanfare et l'animation viennent de l'arrivée de la carte (sur toutes les pages)
         setFreshGifts(fresh);
-        playFanfare();
         localStorage.setItem(GIFTS_SEEN_KEY, fresh[0].createdAt);
       }
     }
