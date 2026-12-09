@@ -6,15 +6,16 @@
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
-import { buyBooster, craft, recycleAll, recycleOne, tradeUp, upgrade } from "./workshop";
+import { MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, tradeUp, upgrade, type Pick } from "./workshop";
 
 export type CardAction =
   | { type: "booster" }
   | { type: "buyBooster" }
   | { type: "recycleAll"; keep: number }
   | { type: "recycleOne"; id: number }
+  | { type: "recycleSome"; picks: Pick[] }
   | { type: "craft"; id: number }
-  | { type: "tradeUp"; rarity: Rarity }
+  | { type: "tradeUp"; rarity: Rarity; picks?: Pick[] }
   | { type: "upgrade"; id: number }
   | { type: "claimQuest"; id: QuestId; period: Period };
 
@@ -36,6 +37,19 @@ export type CardActionResult = {
 
 const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
 
+/** Liste de doublons choisis : [{ id, n }], n entre 1 et 1000. Le reste (cartes à soi, doublons dispo) est vérifié à l'atelier. */
+function parsePicks(raw: unknown): Pick[] | null {
+  if (!Array.isArray(raw) || !raw.length || raw.length > MAX_PICKS) return null;
+  const picks: Pick[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") return null;
+    const { id, n } = p as Record<string, unknown>;
+    if (!isId(id) || !isId(n) || n < 1 || n > 1000) return null;
+    picks.push({ id, n });
+  }
+  return picks;
+}
+
 /** Vérifie une demande venue de l'extérieur : tout ce qui n'a pas la forme attendue est refusé. */
 export function parseAction(raw: unknown): CardAction | null {
   if (!raw || typeof raw !== "object") return null;
@@ -56,8 +70,16 @@ export function parseAction(raw: unknown): CardAction | null {
       // sans période précisée : quête du jour
       if (a.period !== undefined && !isPeriod(a.period)) return null;
       return { type: "claimQuest", id: a.id as QuestId, period: (a.period as Period | undefined) ?? "day" };
-    case "tradeUp":
-      return RARITIES.some((r) => r.id === a.rarity) ? { type: "tradeUp", rarity: a.rarity as Rarity } : null;
+    case "recycleSome": {
+      const picks = parsePicks(a.picks);
+      return picks && { type: "recycleSome", picks };
+    }
+    case "tradeUp": {
+      if (!RARITIES.some((r) => r.id === a.rarity)) return null;
+      if (a.picks === undefined) return { type: "tradeUp", rarity: a.rarity as Rarity };
+      const picks = parsePicks(a.picks);
+      return picks && { type: "tradeUp", rarity: a.rarity as Rarity, picks };
+    }
     default:
       return null;
   }
@@ -136,7 +158,7 @@ export function applyWorkshop(
   const r = workshopStep(c, action, pool, random);
   if (!r) return null;
   // compte l'action pour les quêtes du jour
-  const recycled = action.type === "recycleAll" ? (r.cards ?? 0) : action.type === "recycleOne" ? 1 : 0;
+  const recycled = action.type === "recycleAll" || action.type === "recycleSome" ? (r.cards ?? 0) : action.type === "recycleOne" ? 1 : 0;
   return { ...r, collection: recordWorkshop(r.collection, recycled, now) };
 }
 
@@ -146,6 +168,8 @@ function workshopStep(c: Collection, action: WorkshopAction, pool: Card[], rando
       const r = recycleAll(c, action.keep);
       return r.cards ? r : null;
     }
+    case "recycleSome":
+      return recycleSome(c, action.picks);
     case "recycleOne": {
       const next = recycleOne(c, action.id);
       return next && { collection: next };
@@ -157,7 +181,7 @@ function workshopStep(c: Collection, action: WorkshopAction, pool: Card[], rando
       return next && { collection: next, card };
     }
     case "tradeUp":
-      return tradeUp(c, action.rarity, pool, random);
+      return tradeUp(c, action.rarity, pool, random, undefined, action.picks);
     case "upgrade": {
       const next = upgrade(c, action.id);
       return next && { collection: next };

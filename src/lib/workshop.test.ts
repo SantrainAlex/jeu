@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Rarity } from "./cards";
 import { EMPTY_COLLECTION, coins, copies, type Collection } from "./data";
-import { BOOSTER_PRICE, CRAFT_PRICE, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, tradeUp, upgrade } from "./workshop";
+import { BOOSTER_PRICE, CRAFT_PRICE, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
 
 const card = (id: number, rarity: Rarity = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, released: null, rarity });
 
@@ -77,5 +77,40 @@ describe("acheter un booster", () => {
     expect(coins(next)).toBe(10);
     expect(next.extraPacks).toBe(3);
     expect(buyBooster(next)).toBeNull();
+  });
+});
+
+describe("atelier : doublons choisis", () => {
+  it("recycle seulement les doublons choisis", () => {
+    const c = withCards([[card(1), 6], [card(2, "rare"), 3], [card(3), 1]]);
+    const r = recycleSome(c, [{ id: 1, n: 2 }, { id: 2, n: 1 }])!;
+    expect(r.cards).toBe(3);
+    expect(r.coins).toBe(2 * RECYCLE_VALUE.commune + RECYCLE_VALUE.rare);
+    expect(copies(r.collection.cards[1])).toBe(4);
+    expect(copies(r.collection.cards[2])).toBe(2);
+    expect(coins(r.collection)).toBe(r.coins);
+  });
+
+  it("refuse un choix impossible (dernier exemplaire, carte absente, liste en double)", () => {
+    const c = withCards([[card(1), 3], [card(3), 1]]);
+    expect(recycleSome(c, [{ id: 1, n: 3 }])).toBeNull();
+    expect(recycleSome(c, [{ id: 3, n: 1 }])).toBeNull();
+    expect(recycleSome(c, [{ id: 99, n: 1 }])).toBeNull();
+    expect(recycleSome(c, [{ id: 1, n: 1 }, { id: 1, n: 1 }])).toBeNull();
+    expect(recycleSome(c, [{ id: 1, n: 0 }])).toBeNull();
+    expect(recycleSome(c, [])).toBeNull();
+  });
+
+  it("monte en rareté avec exactement les doublons choisis", () => {
+    const pool = [card(10, "rare")];
+    const c = withCards([[card(1), 8], [card(2), 4], [card(4, "rare"), 3]]);
+    const r = tradeUp(c, "commune", pool, () => 0, "t", [{ id: 2, n: 3 }, { id: 1, n: 2 }])!;
+    expect(copies(r.collection.cards[1])).toBe(6);
+    expect(copies(r.collection.cards[2])).toBe(1);
+    expect(r.card.id).toBe(10);
+    // il en faut exactement 5, tous de la bonne rareté
+    expect(tradeUp(c, "commune", pool, () => 0, "t", [{ id: 1, n: 4 }])).toBeNull();
+    expect(tradeUp(c, "commune", pool, () => 0, "t", [{ id: 1, n: 6 }])).toBeNull();
+    expect(tradeUp(c, "commune", pool, () => 0, "t", [{ id: 1, n: 3 }, { id: 4, n: 2 }])).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { RarityGlyph } from "@/components/RarityGlyph";
 import { useEffect, useMemo, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
+import { DuplicatePicker, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
 import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, rarityInfo, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
@@ -18,6 +19,7 @@ import {
   FINISHES,
   RECYCLE_VALUE,
   TRADE_UP_COUNT,
+  duplicates,
   nextFinish,
   nextRarity,
   recyclePreview,
@@ -42,6 +44,12 @@ export default function WorkshopPage() {
   const [gift, setGift] = useState<Card | null>(null);
   const [query, setQuery] = useState("");
   const [craftRarity, setCraftRarity] = useState<Rarity | null>(null);
+  // « Je choisis » : le joueur décide lui-même quels doublons partent
+  const [recycleMode, setRecycleMode] = useState<"auto" | "choose">("auto");
+  const [recyclePicks, setRecyclePicks] = useState<Picks>({});
+  const [recycleRarity, setRecycleRarity] = useState<Rarity | null>(null);
+  const [tradeRarity, setTradeRarity] = useState<Rarity | null>(null);
+  const [tradePicks, setTradePicks] = useState<Picks>({});
   const viewer = useCardViewer();
 
   useEffect(() => {
@@ -79,6 +87,25 @@ export default function WorkshopPage() {
     setConfirming(false);
   };
 
+  const recycleList = pickList(recyclePicks);
+  const recycleCount = pickTotal(recyclePicks);
+  const recycleCoins = recycleList.reduce(
+    (s, p) => s + p.n * RECYCLE_VALUE[collection.cards[p.id]?.card.rarity ?? "commune"],
+    0,
+  );
+  const tradeCount = pickTotal(tradePicks);
+  /** Coche tous les doublons visibles (en gardant 1 exemplaire de chaque carte). */
+  const pickAllVisible = () =>
+    setRecyclePicks({
+      // garde ce qui est déjà choisi dans les autres raretés
+      ...recyclePicks,
+      ...Object.fromEntries(
+        owned
+          .filter((o) => duplicates(o) > 0 && (!recycleRarity || o.card.rarity === recycleRarity))
+          .map((o) => [o.card.id, duplicates(o)]),
+      ),
+    });
+
   const cloud = useCloud();
   const [busy, setBusy] = useState(false);
   /** Envoie l'action (au serveur quand les comptes sont activés) et affiche le résultat ou l'erreur. */
@@ -88,7 +115,11 @@ export default function WorkshopPage() {
     const res = await runCardAction(action, pool ?? []);
     setBusy(false);
     if ("error" in res) done(res.error);
-    else done(success(res));
+    else {
+      setRecyclePicks({});
+      setTradePicks({});
+      done(success(res));
+    }
   };
 
   if (!ready) return <h1>Atelier</h1>;
@@ -130,6 +161,88 @@ export default function WorkshopPage() {
       <section className="panel">
         <h2>Recycler mes doublons</h2>
         <p className="muted">Chaque doublon rapporte des pièces selon sa rareté.</p>
+        <div className="sorts" role="group" aria-label="Façon de recycler">
+          {(
+            [
+              ["auto", "Tout d'un coup"],
+              ["choose", "Je choisis mes doublons"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={recycleMode === id ? "chip active" : "chip"}
+              aria-pressed={recycleMode === id}
+              onClick={() => {
+                setRecycleMode(id);
+                setConfirming(false);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {recycleMode === "choose" ? (
+          <>
+            <p className="muted small">
+              Choisis avec − / + combien d&apos;exemplaires de chaque carte tu recycles. Ceux que tu ne choisis pas restent de
+              côté (par exemple pour passer une carte en Argent).
+            </p>
+            <div className="sorts" role="group" aria-label="Rareté">
+              <button
+                type="button"
+                className={!recycleRarity ? "chip active" : "chip"}
+                aria-pressed={!recycleRarity}
+                onClick={() => setRecycleRarity(null)}
+              >
+                Toutes
+              </button>
+              {[...recyclePreview(collection, 1).byRarity.filter((r) => r.cards > 0)].reverse().map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className={recycleRarity === r.id ? "chip active" : "chip"}
+                  aria-pressed={recycleRarity === r.id}
+                  onClick={() => setRecycleRarity(recycleRarity === r.id ? null : r.id)}
+                >
+                  <RarityGlyph rarity={r.id} />
+                  {r.label} <span className="chip-count">{n(r.cards)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="row-actions">
+              <button type="button" className="button ghost" onClick={pickAllVisible}>
+                Tout choisir
+              </button>
+              <button
+                type="button"
+                className="button ghost"
+                disabled={recycleCount === 0}
+                onClick={() => setRecyclePicks({})}
+              >
+                Rien choisir
+              </button>
+            </div>
+            <DuplicatePicker owned={owned} picks={recyclePicks} onChange={setRecyclePicks} rarity={recycleRarity} />
+            <div className="row-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={busy || recycleCount === 0}
+                onClick={() =>
+                  act({ type: "recycleSome", picks: recycleList }, (r) =>
+                    `Recyclage terminé : ${plural(r.cards ?? 0, "carte")} → +${plural(r.coins ?? 0, "pièce")}.`,
+                  )
+                }
+              >
+                {recycleCount === 0
+                  ? "Choisis des doublons à recycler"
+                  : `Recycler ${plural(recycleCount, "carte")} · +${n(recycleCoins)}`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
         <div className="sorts" role="group" aria-label="Exemplaires à garder">
           <span className="muted">Garder :</span>
           {KEEP_OPTIONS.map((k) => (
@@ -195,6 +308,8 @@ export default function WorkshopPage() {
             Recycler {plural(preview.cards, "doublon")} · +{n(preview.coins)}
           </button>
         )}
+          </>
+        )}
       </section>
 
       {/* ---------- Échange de rareté ---------- */}
@@ -202,7 +317,7 @@ export default function WorkshopPage() {
         <h2>Monter en rareté</h2>
         <p className="muted">
           Donne {TRADE_UP_COUNT} doublons d&apos;une rareté pour une carte au hasard de la rareté au-dessus. Les cartes que
-          tu as en plus grand nombre partent en premier.
+          tu as en plus grand nombre partent en premier, ou appuie sur « Choisir » pour décider toi-même lesquels donner.
         </p>
         <div className="trade-list">
           {RARITIES.filter((r) => nextRarity(r.id)).map((r) => {
@@ -231,10 +346,62 @@ export default function WorkshopPage() {
                 >
                   Échanger
                 </button>
+                <button
+                  type="button"
+                  className={tradeRarity === r.id ? "button" : "button ghost"}
+                  aria-pressed={tradeRarity === r.id}
+                  disabled={!pool || busy || have < TRADE_UP_COUNT}
+                  onClick={() => {
+                    setTradeRarity(tradeRarity === r.id ? null : r.id);
+                    setTradePicks({});
+                  }}
+                >
+                  Choisir
+                </button>
               </div>
             );
           })}
         </div>
+        {tradeRarity && (
+          <div className="dup-chooser">
+            <h3>
+              Choisis {TRADE_UP_COUNT} doublons <RarityGlyph rarity={tradeRarity} /> {rarityInfo(tradeRarity).label}{" "}
+              <span className="muted mono">
+                {tradeCount} / {TRADE_UP_COUNT}
+              </span>
+            </h3>
+            <DuplicatePicker
+              owned={owned}
+              picks={tradePicks}
+              onChange={setTradePicks}
+              rarity={tradeRarity}
+              limit={TRADE_UP_COUNT}
+            />
+            <div className="row-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={!pool || busy || tradeCount !== TRADE_UP_COUNT}
+                onClick={() => {
+                  const to = rarityInfo(nextRarity(tradeRarity)!);
+                  act({ type: "tradeUp", rarity: tradeRarity, picks: pickList(tradePicks) }, (res) => {
+                    setGift(res.card ?? null);
+                    setTradeRarity(null);
+                    if (res.card) viewer.open({ card: res.card, title: "Échange réussi ! Tu gagnes :", reveal: true });
+                    return `Échange réussi : tu obtiens ${res.card?.name} (${to.label}) !`;
+                  });
+                }}
+              >
+                {tradeCount === TRADE_UP_COUNT
+                  ? `Échanger ces ${TRADE_UP_COUNT} cartes`
+                  : `Encore ${TRADE_UP_COUNT - tradeCount} à choisir`}
+              </button>
+              <button type="button" className="button ghost" onClick={() => setTradeRarity(null)}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        )}
         {gift && (
           <div className="gift">
             <TradingCard
