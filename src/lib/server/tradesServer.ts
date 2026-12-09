@@ -91,8 +91,12 @@ export async function playerCards(sb: SupabaseClient, me: string, name: string) 
   const p = await findPlayer(sb, name);
   if (!p) throw new TradeError("Aucun joueur ne porte ce nom.", 404);
   if (p.userId === me) throw new TradeError("C'est toi ! Cherche le nom d'un autre joueur.", 400);
-  const { collection } = await loadCards(sb, p.userId);
-  return { username: p.username, cards: tradableCards(collection) };
+  const [{ collection }, mine] = await Promise.all([loadCards(sb, p.userId), loadCards(sb, me)]);
+  // parmi TES doublons, ceux que ce joueur n'a pas encore : on ne révèle rien d'autre de son album
+  const newForThem = tradableCards(mine.collection)
+    .map((c) => c.id)
+    .filter((id) => !collection.cards[id]);
+  return { username: p.username, cards: tradableCards(collection), newForThem };
 }
 
 /** Tes offres reçues et envoyées en attente, et les 10 dernières terminées. */

@@ -32,7 +32,7 @@ export default function TradesPage() {
 
   // proposer un échange
   const [name, setName] = useState("");
-  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[] } | null>(null);
+  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[]; newForThem?: number[] } | null>(null);
   const [give, setGive] = useState<Picked>({});
   const [want, setWant] = useState<Picked>({});
 
@@ -52,7 +52,7 @@ export default function TradesPage() {
     const q = who.trim();
     if (!USERNAME.test(q)) return setMessage({ text: "Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).", ok: false });
     setBusy(true);
-    const res = await tradesRequest<{ username: string; cards: TradeItem[] }>(`?joueur=${encodeURIComponent(q)}`);
+    const res = await tradesRequest<{ username: string; cards: TradeItem[]; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
     setBusy(false);
     setWant({});
     setSendError(null);
@@ -166,7 +166,7 @@ export default function TradesPage() {
                 <p>
                   <strong>{t.other}</strong> te propose <span className="muted small">· jusqu&apos;au {dateFr(t.expiresAt)}</span>
                 </p>
-                <OfferSides youGive={t.want} youGet={t.give} />
+                <OfferSides youGive={t.want} youGet={t.give} isNew={(id) => !collection.cards[id]} />
                 <div className="row-actions">
                   <button type="button" className="button" disabled={busy} onClick={() => act({ type: "accept", id: t.id })}>
                     Accepter
@@ -216,6 +216,9 @@ export default function TradesPage() {
                 cards={mine}
                 picked={give}
                 onChange={setGive}
+                markMissing={player.newForThem ? (id) => player.newForThem!.includes(id) : undefined}
+                missingLabel={`Nouvelle pour ${player.username}`}
+                ownedLabel="Il l'a déjà"
               />
               <Picker
                 title={`Tu veux (cartes de ${player.username})`}
@@ -224,6 +227,7 @@ export default function TradesPage() {
                 picked={want}
                 onChange={setWant}
                 markMissing={(id) => !collection.cards[id]}
+                missingLabel="Nouvelle pour toi"
               />
             </div>
             <p className="muted small">
@@ -254,7 +258,7 @@ export default function TradesPage() {
                 <p>
                   À <strong>{t.other}</strong> <span className="muted small">· jusqu&apos;au {dateFr(t.expiresAt)}</span>
                 </p>
-                <OfferSides youGive={t.give} youGet={t.want} />
+                <OfferSides youGive={t.give} youGet={t.want} isNew={(id) => !collection.cards[id]} />
                 <button type="button" className="button ghost" disabled={busy} onClick={() => act({ type: "cancel", id: t.id })}>
                   Annuler l&apos;offre
                 </button>
@@ -285,7 +289,8 @@ export default function TradesPage() {
   );
 }
 
-function Items({ items }: { items: TradeItem[] }) {
+/** isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »). */
+function Items({ items, isNew }: { items: TradeItem[]; isNew?: (id: number) => boolean }) {
   return (
     <ul className="trade-items">
       {items.map((it) => {
@@ -300,7 +305,9 @@ function Items({ items }: { items: TradeItem[] }) {
               <span className="muted small">
                 <span className="dot" style={{ background: r.color }} /> {r.label}
                 {it.n > 1 ? ` · ×${it.n}` : ""}
+                {isNew && !isNew(it.id) && " · Tu l'as déjà"}
               </span>
+              {isNew?.(it.id) && <span className="badge-new">Nouvelle pour toi</span>}
             </span>
           </li>
         );
@@ -309,7 +316,7 @@ function Items({ items }: { items: TradeItem[] }) {
   );
 }
 
-function OfferSides({ youGive, youGet }: { youGive: TradeItem[]; youGet: TradeItem[] }) {
+function OfferSides({ youGive, youGet, isNew }: { youGive: TradeItem[]; youGet: TradeItem[]; isNew?: (id: number) => boolean }) {
   return (
     <div className="trade-sides">
       <div>
@@ -319,7 +326,7 @@ function OfferSides({ youGive, youGet }: { youGive: TradeItem[]; youGet: TradeIt
       <span className="trade-arrow" aria-hidden="true">⇄</span>
       <div>
         <p className="muted small">Tu reçois</p>
-        <Items items={youGet} />
+        <Items items={youGet} isNew={isNew} />
       </div>
     </div>
   );
@@ -332,14 +339,19 @@ function Picker({
   picked,
   onChange,
   markMissing,
+  missingLabel,
+  ownedLabel,
 }: {
   title: string;
   empty: string;
   cards: TradeItem[];
   picked: Picked;
   onChange: (p: Picked) => void;
-  /** cartes que tu n'as pas encore : signalées « Nouvelle pour toi » */
+  /** cartes que celui qui les reçoit n'a pas encore : signalées par un badge */
   markMissing?: (id: number) => boolean;
+  missingLabel?: string;
+  /** petit texte pour les cartes qu'il a déjà (sinon rien) */
+  ownedLabel?: string;
 }) {
   const [q, setQ] = useState("");
   const shown = cards.filter((c) => q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -374,7 +386,12 @@ function Picker({
                   <span className="dot" style={{ background: r.color }} />
                   <span className="craft-name">
                     {c.card.name}
-                    {markMissing?.(c.id) && <span className="badge-new">Nouvelle pour toi</span>}
+                    {markMissing &&
+                      (markMissing(c.id) ? (
+                        <span className="badge-new">{missingLabel}</span>
+                      ) : (
+                        ownedLabel && <span className="muted small"> · {ownedLabel}</span>
+                      ))}
                   </span>
                   <span className="muted small mono">{c.n} dispo</span>
                   <span className="stepper">

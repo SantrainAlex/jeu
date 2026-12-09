@@ -1242,6 +1242,7 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .trade-item { display: flex; gap: 0.5rem; align-items: center; border-left: 3px solid; padding-left: 0.4rem; min-width: 0; }
 .trade-item img, .trade-noart { width: 2.2rem; height: 3rem; object-fit: cover; border-radius: 4px; flex: none; background: var(--surface); }
 .trade-item-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+.trade-item-name .badge-new { align-self: flex-start; margin: 0.2rem 0 0; }
 @media (max-width: 720px) {
   .trade-pickers { grid-template-columns: 1fr; }
   .trade-sides { grid-template-columns: 1fr; }
