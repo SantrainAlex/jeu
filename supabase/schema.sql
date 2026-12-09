@@ -374,3 +374,149 @@ alter table public.promo_codes enable row level security;
 revoke all on public.promo_codes from anon, authenticated;
 
 insert into public.promo_codes (code, packs, coins) values ('BIENVENUE', 1, 100) on conflict (code) do nothing;
+
+-- 10. Les saisons du classement : chaque mois (heure de Paris), un classement repart de zéro.
+--     Les points de saison = les points de collection gagnés depuis le début du mois (les albums ne sont jamais touchés).
+--     Les 3 premiers de chaque saison gagnent un trophée et des boosters (donnés par le serveur du site).
+--     a) La saison en cours, par exemple « 2026-12 ».
+create or replace function public.current_season()
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  select to_char(now() at time zone 'Europe/Paris', 'YYYY-MM')
+$$;
+
+--    b) Les points de chaque joueur pour chaque saison. Personne ne peut écrire ici : c'est la base qui les tient à jour.
+create table if not exists public.season_scores (
+  season text not null check (season ~ '^[0-9]{4}-[0-9]{2}$'),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  -- les points de collection du joueur au début de sa saison
+  start_score int not null,
+  -- les points gagnés depuis (peut être négatif si on a donné des cartes en échange)
+  points int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (season, user_id)
+);
+
+create index if not exists season_scores_rank on public.season_scores (season, points desc);
+
+alter table public.season_scores enable row level security;
+revoke all on public.season_scores from anon, authenticated;
+
+--    c) À chaque changement des points d'une collection, la saison en cours est mise à jour.
+--       La première fois du mois, on note les points d'avant le changement : c'est le point de départ de la saison.
+create or replace function public.track_season_score()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  before_score int := case when tg_op = 'UPDATE' then old.score else 0 end;
+begin
+  if new.score = before_score then
+    return null;
+  end if;
+  insert into public.season_scores (season, user_id, start_score, points)
+  values (public.current_season(), new.user_id, before_score, new.score - before_score)
+  on conflict (season, user_id) do update
+    set points = new.score - public.season_scores.start_score, updated_at = now();
+  return null;
+end;
+$$;
+
+drop trigger if exists track_season_score on public.user_cards;
+create trigger track_season_score after insert or update on public.user_cards
+  for each row execute function public.track_season_score();
+
+--    d) Le classement d'une saison (la saison en cours si on n'en donne pas) : seulement le nom et les points.
+create or replace function public.season_leaderboard(s text default null, lim int default 100)
+returns table (rank bigint, username text, score int)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select rank() over (order by ss.points desc), p.username, ss.points
+  from public.season_scores ss
+  join public.profiles p on p.user_id = ss.user_id
+  where ss.season = coalesce(s, public.current_season()) and ss.points > 0
+  order by ss.points desc, lower(p.username)
+  limit least(greatest(coalesce(lim, 100), 1), 200)
+$$;
+
+revoke all on function public.season_leaderboard(text, int) from public;
+grant execute on function public.season_leaderboard(text, int) to anon, authenticated;
+
+--    e) Ta place dans la saison en cours.
+create or replace function public.my_season_rank()
+returns table (rank bigint, username text, score int)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    case when p.username is null or coalesce(ss.points, 0) <= 0 then null else (
+      select count(*) + 1
+      from public.season_scores s2
+      join public.profiles p2 on p2.user_id = s2.user_id
+      where s2.season = public.current_season() and s2.points > coalesce(ss.points, 0)
+    ) end,
+    p.username,
+    greatest(coalesce(ss.points, 0), 0)
+  from (select (select auth.uid()) as uid) me
+  left join public.season_scores ss on ss.user_id = me.uid and ss.season = public.current_season()
+  left join public.profiles p on p.user_id = me.uid
+  where me.uid is not null
+$$;
+
+revoke all on function public.my_season_rank() from public;
+grant execute on function public.my_season_rank() to authenticated;
+
+--    f) Les podiums des saisons terminées (les 3 premiers de chacune) : les trophées affichés dans le classement.
+create or replace function public.season_podiums()
+returns table (season text, rank bigint, username text, score int)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.season, r.rank, r.username, r.points
+  from (
+    select ss.season, rank() over (partition by ss.season order by ss.points desc) as rank, p.username, ss.points
+    from public.season_scores ss
+    join public.profiles p on p.user_id = ss.user_id
+    where ss.season < public.current_season() and ss.points > 0
+  ) r
+  where r.rank <= 3
+  order by r.season desc, r.rank, lower(r.username)
+  limit 300
+$$;
+
+revoke all on function public.season_podiums() from public;
+grant execute on function public.season_podiums() to anon, authenticated;
+
+--    g) Les saisons terminées où un joueur a fini dans les 3 premiers. Seul le serveur du site s'en sert,
+--       pour donner les boosters (une seule fois par saison, c'est noté dans la collection).
+create or replace function public.season_wins(uid uuid)
+returns table (season text, rank bigint)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.season, r.rank
+  from (
+    select ss.season, ss.user_id, rank() over (partition by ss.season order by ss.points desc) as rank
+    from public.season_scores ss
+    join public.profiles p on p.user_id = ss.user_id
+    where ss.season < public.current_season() and ss.points > 0
+  ) r
+  where r.user_id = uid and r.rank <= 3
+$$;
+
+revoke all on function public.season_wins(uuid) from public, anon, authenticated;
+grant execute on function public.season_wins(uuid) to service_role;

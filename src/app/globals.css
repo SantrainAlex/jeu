@@ -1200,6 +1200,35 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .podium-1 { background: var(--metal-or-hi); }
 .podium-2 { background: var(--metal-argent-hi); }
 .podium-3 { background: color-mix(in srgb, var(--metal-or) 55%, var(--rar-epique)); }
+/* ---------- Saisons du classement ---------- */
+.season-head {
+  background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius-sticker);
+  padding: var(--space-5) var(--space-6); margin: 0 0 1.25rem; max-width: 640px;
+}
+.season-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.season-title-row h2 { margin: 0; }
+.season-head > p { margin: 0.5rem 0 0.75rem; }
+.season-rewards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.season-rewards li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.season-prize { display: flex; align-items: flex-start; gap: 0.5rem; background: var(--gg-soft); border-left-color: var(--gg); color: var(--text); }
+.season-prize svg { color: var(--gg); flex: none; }
+.season-badges { display: inline-flex; gap: 0.3rem; margin-left: 0.5rem; vertical-align: middle; flex-wrap: wrap; }
+.season-badge {
+  display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.05rem 0.4rem; border-radius: var(--radius-xs);
+  font-family: var(--font-mono), monospace; font-size: 0.66rem; font-weight: 700; white-space: nowrap;
+  background: var(--surface-2); color: var(--text-dim); border: 1px solid var(--line-strong);
+}
+.season-badge-1 { background: var(--metal-or-hi); color: var(--on-metal); border-color: transparent; }
+.season-badge-2 { background: var(--metal-argent-hi); color: var(--on-metal); border-color: transparent; }
+.season-badge-3 { background: color-mix(in srgb, var(--metal-or) 55%, var(--rar-epique)); color: var(--on-metal); border-color: transparent; }
+.hall { margin-top: 2rem; max-width: 640px; }
+@media (max-width: 640px) { .season-head { padding: 1rem; } }
+.hall-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.hall-season { background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius-sticker); padding: 0.8rem 1rem; }
+.hall-name { display: block; margin-bottom: 0.5rem; text-transform: capitalize; }
+.hall-podium { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+.hall-podium .podium { font-size: 0.8rem; margin-right: 0.3rem; }
+
 .points-scale { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0.5rem; padding: 0; list-style: none; }
 .points-scale li { display: flex; align-items: center; gap: 0.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.3rem 0.75rem; font-size: 0.88rem; }
 

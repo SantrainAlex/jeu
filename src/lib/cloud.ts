@@ -13,6 +13,7 @@ import { onUserChange, read, replaceAll, setCollection } from "./store";
 import { mergeData } from "./sync";
 import { toSummaries, type PerfReport, type PerfSummary } from "./perf";
 import type { Reward } from "./quests";
+import { celebrate, gainBetween } from "./rewardFx";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -117,6 +118,8 @@ async function syncOnSignIn(userId: string) {
 }
 
 let started = false;
+/** Se termine quand la synchronisation de la connexion est finie. */
+let signInSync: Promise<void> = Promise.resolve();
 
 /** Démarre la gestion du compte (appelé une fois, au chargement du site). */
 export function startCloud() {
@@ -136,7 +139,11 @@ export function startCloud() {
     const isNewUser = state.userId !== user.id;
     setState({ status: "signedIn", email: user.email ?? null, userId: user.id });
     // les appels à Supabase ne doivent pas se faire directement dans ce rappel
-    if (isNewUser) setTimeout(() => syncOnSignIn(user.id), 0);
+    if (isNewUser) {
+      signInSync = new Promise((resolve) => setTimeout(() => syncOnSignIn(user.id).then(resolve), 0));
+      // récompenses du podium des saisons terminées, s'il y en a (après la synchronisation, pour ne pas les écraser)
+      signInSync.then(() => claimSeasonPrizes());
+    }
   });
 }
 
@@ -267,6 +274,77 @@ export async function getMyRank(): Promise<RankRow | null> {
   const { data, error } = await sb.rpc("my_rank");
   if (error) throw error;
   return ((data as RankRow[]) ?? [])[0] ?? null;
+}
+
+// ---------- Saisons du classement ----------
+
+/** Le classement d'une saison (la saison en cours si `season` est absent). */
+export async function getSeasonLeaderboard(season?: string, limit = 100): Promise<RankRow[]> {
+  const sb = supabase();
+  if (!sb) return [];
+  const { data, error } = await sb.rpc("season_leaderboard", { s: season ?? null, lim: limit });
+  if (error) throw error;
+  return ((data as RankRow[]) ?? []).map((r) => ({ ...r, rank: r.rank === null ? null : Number(r.rank) }));
+}
+
+/** Ta place et tes points dans la saison en cours (null si tu n'es pas connecté). */
+export async function getMySeasonRank(): Promise<RankRow | null> {
+  const sb = supabase();
+  if (!sb || !state.userId) return null;
+  const { data, error } = await sb.rpc("my_season_rank");
+  if (error) throw error;
+  const row = ((data as RankRow[]) ?? [])[0];
+  return row ? { ...row, rank: row.rank === null ? null : Number(row.rank) } : null;
+}
+
+export type PodiumRow = { season: string; rank: number; username: string; score: number };
+
+/** Les 3 premiers de chaque saison terminée (les trophées). */
+export async function getSeasonPodiums(): Promise<PodiumRow[]> {
+  const sb = supabase();
+  if (!sb) return [];
+  const { data, error } = await sb.rpc("season_podiums");
+  if (error) throw error;
+  return ((data as PodiumRow[]) ?? []).map((r) => ({ ...r, rank: Number(r.rank) }));
+}
+
+export type SeasonPrizeResult = { season: string; rank: number; reward: Required<Reward> };
+
+let prizeRequest: { userId: string; promise: Promise<SeasonPrizeResult[]> } | null = null;
+
+/**
+ * Demande au serveur les récompenses des saisons où tu as fini dans les 3 premiers (/api/saisons).
+ * Le serveur vérifie le podium et ne donne chaque saison qu'une fois. Une seule demande par visite :
+ * les appels suivants renvoient la même réponse (les récompenses reçues, souvent aucune).
+ */
+export function claimSeasonPrizes(): Promise<SeasonPrizeResult[]> {
+  const userId = state.userId;
+  if (!userId) return Promise.resolve([]);
+  if (prizeRequest?.userId !== userId) prizeRequest = { userId, promise: requestSeasonPrizes() };
+  return prizeRequest.promise;
+}
+
+async function requestSeasonPrizes(): Promise<SeasonPrizeResult[]> {
+  const sb = supabase();
+  if (!sb) return [];
+  const { data } = await sb.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return [];
+  try {
+    await signInSync;
+    await flushPush();
+    const res = await fetch("/api/saisons", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(body.prizes) || body.prizes.length === 0) return [];
+    if (body.collection) {
+      const before = read();
+      setCollection(body.collection);
+      celebrate(gainBetween(before.collection, body.collection, Object.keys(before.ratings).length));
+    }
+    return body.prizes;
+  } catch {
+    return [];
+  }
 }
 
 // ---------- Avis résolution / FPS ----------
