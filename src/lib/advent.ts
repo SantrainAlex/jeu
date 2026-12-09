@@ -42,7 +42,7 @@ export const ADVENT_PRIZES: AdventPrize[] = [
 ];
 
 /** Une case ouverte : ce qu'elle a donné. */
-export type AdventOpened = { day: number; at: string; coins?: number; card?: Card };
+export type AdventOpened = { day: number; at: string; coins?: number; card?: Card; /** la carte était nouvelle (pas un doublon) */ isNew?: boolean };
 
 /** Les cases ouvertes cette année (une nouvelle année repart de zéro). */
 export type AdventState = { year: number; opened: AdventOpened[] };
@@ -114,6 +114,7 @@ export function openAdventDay(c: Collection, day: number, pool: Card[], now = Da
       cards: { ...c.cards, [card.id]: prev ? { ...prev, count: prev.count + 1 } : { card, count: 1, firstAt: at } },
     };
     entry.card = card;
+    entry.isNew = !prev;
   }
   if (prize.coins) {
     next = { ...next, coinsEarned: c.coinsEarned + prize.coins };

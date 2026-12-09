@@ -16,6 +16,9 @@ import { useStore } from "@/lib/store";
 /** Les cases sont mélangées, comme sur un vrai calendrier de l'Avent (toujours le même ordre). */
 const ORDER = [7, 15, 2, 21, 11, 18, 4, 23, 9, 13, 1, 20, 16, 6, 24, 10, 3, 14, 19, 8, 12, 22, 5, 17];
 
+/** « Nouvelle ! » ou « Doublon » pour une carte gagnée (rien pour les cases ouvertes avant que ce soit enregistré) */
+const badgeOf = (o?: AdventOpened) => (o?.card && o.isNew !== undefined ? (o.isNew ? "new" : "dup") : undefined);
+
 /** « 5 h 12 min », « 42 min » */
 function duration(ms: number) {
   const min = Math.max(1, Math.ceil(ms / 60000));
@@ -69,8 +72,9 @@ export default function AdventPage() {
     const got = res.advent;
     if (!got) return;
     setJustOpened(day);
-    setMsg({ text: `Case du ${day} décembre : ${openedLabel(got)} !` });
-    if (got.card) viewer.open({ card: got.card, reveal: true, title: `Case du ${day} décembre` });
+    const kind = got.card ? (got.isNew ? " (nouvelle carte)" : " (doublon)") : "";
+    setMsg({ text: `Case du ${day} décembre : ${openedLabel(got)}${kind} !` });
+    if (got.card) viewer.open({ card: got.card, reveal: true, badge: badgeOf(got), title: `Case du ${day} décembre` });
   };
 
   return (
@@ -131,7 +135,7 @@ export default function AdventPage() {
               busy={busy === day}
               disabled={!ready || busy !== null || signedOut || waitingPool}
               onOpen={() => open(day)}
-              onView={(card) => viewer.open({ card, title: `Case du ${day} décembre` })}
+              onView={(card) => viewer.open({ card, badge: badgeOf(byDay.get(day)), title: `Case du ${day} décembre` })}
             />
           </li>
         ))}
@@ -168,6 +172,9 @@ function AdventBox(props: {
             <span className="advent-rarity">
               <RarityGlyph rarity={card.rarity} size={12} />
             </span>
+            {badgeOf(opened) && (
+              <span className={`advent-kind ${badgeOf(opened)}`}>{opened.isNew ? "Nouvelle" : "Doublon"}</span>
+            )}
           </span>
         ) : (
           <span className="advent-coins">
@@ -183,7 +190,7 @@ function AdventBox(props: {
         type="button"
         className={`advent-box opened${pop ? " pop" : ""}`}
         onClick={() => onView(card)}
-        aria-label={`Case ${day}, ouverte : ${openedLabel(opened)}. Voir la carte en grand`}
+        aria-label={`Case ${day}, ouverte : ${openedLabel(opened)}${opened.isNew === undefined ? "" : opened.isNew ? ", nouvelle carte" : ", doublon"}. Voir la carte en grand`}
       >
         {content}
       </button>
