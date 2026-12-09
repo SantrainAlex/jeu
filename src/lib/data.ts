@@ -63,6 +63,8 @@ export type Collection = {
   coinsSpent: number;
   /** codes promo déjà utilisés sur ce compte (en majuscules, sans espaces ni accents) */
   promoCodes?: string[];
+  /** saisons du classement dont la récompense du podium a déjà été donnée (AAAA-MM) */
+  seasonRewards?: string[];
   /** calendrier de l'Avent : cases ouvertes cette année */
   advent?: AdventState;
 };
