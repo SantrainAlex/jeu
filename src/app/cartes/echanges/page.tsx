@@ -26,6 +26,8 @@ export default function TradesPage() {
   const [{ collection }, ready] = useStore();
   const [list, setList] = useState<TradesList | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  // erreur affichée juste sous le bouton « Envoyer l'offre », là où on regarde
+  const [sendError, setSendError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // proposer un échange
@@ -53,6 +55,7 @@ export default function TradesPage() {
     const res = await tradesRequest<{ username: string; cards: TradeItem[] }>(`?joueur=${encodeURIComponent(q)}`);
     setBusy(false);
     setWant({});
+    setSendError(null);
     if ("error" in res) {
       setPlayer(null);
       setMessage({ text: res.error, ok: false });
@@ -74,13 +77,18 @@ export default function TradesPage() {
 
   const mine = useMemo(() => tradableCards(collection), [collection]);
 
-  const act = async (action: unknown, after?: () => void) => {
+  const act = async (action: unknown, after?: () => void, onError?: (text: string) => void) => {
     if (busy) return;
     setBusy(true);
+    setSendError(null);
     const res = await tradesRequest<TradesList & { message: string }>("", action);
     setBusy(false);
     if ("error" in res) {
-      setMessage({ text: res.error, ok: false });
+      if (onError) onError(res.error);
+      else {
+        setMessage({ text: res.error, ok: false });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       load();
       return;
     }
@@ -96,7 +104,7 @@ export default function TradesPage() {
       setWant({});
       setPlayer(null);
       setName("");
-    });
+    }, (text) => setSendError(`L'offre n'a pas pu être envoyée : ${text}`));
 
   if (!ready) return <h1>Échanges</h1>;
 
@@ -225,6 +233,11 @@ export default function TradesPage() {
             <button type="button" className="button" disabled={!canSend} onClick={send}>
               Envoyer l&apos;offre à {player.username} ({total(give)} contre {total(want)})
             </button>
+            {sendError && (
+              <p className="notice" role="alert">
+                {sendError}
+              </p>
+            )}
           </>
         )}
       </section>

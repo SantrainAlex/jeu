@@ -21,7 +21,21 @@ describe("parseTradeAction", () => {
     expect(parseLines([1, 2, 3, 4, 5, 6].map((id) => ({ id, n: 1 })))).toBeNull();
     expect(parseTradeAction({ type: "propose", to: "a", give: [{ id: 1, n: 1 }], want: [{ id: 2, n: 1 }] })).toBeNull();
     expect(parseTradeAction({ type: "accept", id: "pas-un-id" })).toBeNull();
+    expect(parseTradeAction({ type: "propose", to: "bob", give: [{ id: 0, n: 1 }], want: [{ id: 2, n: 1 }] })).toBeNull();
+    expect(parseTradeAction({ type: "propose", to: "bob", give: [{ id: 1.5, n: 1 }], want: [{ id: 2, n: 1 }] })).toBeNull();
     expect(parseTradeAction({ type: "accept", id: "0b6c3c1e-1f7e-4d55-9a57-2b7a52d3c8f1" })).not.toBeNull();
+  });
+});
+
+describe("cartes des jeux IGDB (numéro négatif)", () => {
+  it("accepte une offre avec des cartes IGDB", () => {
+    const a = parseTradeAction({ type: "propose", to: "DaftBoy", give: [{ id: -26845, n: 1 }], want: [{ id: -539, n: 1 }] });
+    expect(a).toEqual({ type: "propose", to: "DaftBoy", give: [{ id: -26845, n: 1 }], want: [{ id: -539, n: 1 }] });
+  });
+  it("échange bien des cartes IGDB", () => {
+    const r = applyTrade(coll([[-26845, 2]]), coll([[-539, 2]]), { give: [{ id: -26845, n: 1 }], want: [{ id: -539, n: 1 }] })!;
+    expect(r.from.cards[-539].count).toBe(1);
+    expect(r.to.cards[-26845].count).toBe(1);
   });
 });
 
