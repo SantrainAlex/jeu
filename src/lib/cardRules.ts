@@ -3,6 +3,7 @@
  * Quand les comptes sont activés, elles sont exécutées UNIQUEMENT par le serveur (/api/cartes/action) :
  * le navigateur ne fait que les demander, il ne peut pas écrire sa collection lui-même.
  */
+import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
@@ -17,9 +18,13 @@ export type CardAction =
   | { type: "craft"; id: number }
   | { type: "tradeUp"; rarity: Rarity; picks?: Pick[] }
   | { type: "upgrade"; id: number }
-  | { type: "claimQuest"; id: QuestId; period: Period };
+  | { type: "claimQuest"; id: QuestId; period: Period }
+  | { type: "advent"; day: number };
 
-export type WorkshopAction = Exclude<CardAction, { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" }>;
+export type WorkshopAction = Exclude<
+  CardAction,
+  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" }
+>;
 
 /** Résultat renvoyé au navigateur après une action. */
 export type CardActionResult = {
@@ -33,6 +38,8 @@ export type CardActionResult = {
   cards?: number;
   /** quête : récompense reçue */
   reward?: Reward;
+  /** calendrier de l'Avent : ce que la case a donné */
+  advent?: AdventOpened;
 };
 
 const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
@@ -59,6 +66,8 @@ export function parseAction(raw: unknown): CardAction | null {
       return { type: "booster" };
     case "buyBooster":
       return { type: "buyBooster" };
+    case "advent":
+      return isId(a.day) && a.day >= 1 && a.day <= ADVENT_DAYS ? { type: "advent", day: a.day } : null;
     case "recycleAll":
       return isId(a.keep) && a.keep >= 1 && a.keep <= 100 ? { type: "recycleAll", keep: a.keep } : null;
     case "recycleOne":
@@ -136,6 +145,12 @@ export function applyClaim(
 ): CardActionResult | null {
   const r = claimQuest(c, action.id, rated[action.period], now, action.period);
   return r && { collection: r.collection, reward: r.reward };
+}
+
+/** Ouvre une case du calendrier de l'Avent (la carte vient de `pool`, la liste officielle). */
+export function applyAdvent(c: Collection, day: number, pool: Card[], now = Date.now(), random: () => number = Math.random) {
+  const r = openAdventDay(c, day, pool, now, random);
+  return "error" in r ? r : { collection: r.collection, advent: r.opened, card: r.opened.card };
 }
 
 /** Achète un booster avec ses pièces (il rejoint les boosters à ouvrir). Renvoie null s'il manque des pièces. */

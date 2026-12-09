@@ -6,7 +6,7 @@
  * - Site sans comptes (Supabase pas configuré) : tout se passe dans le navigateur, comme avant.
  */
 import type { Card } from "./cards";
-import { applyBuyBooster, applyWorkshop, type CardAction } from "./cardRules";
+import { applyAdvent, applyBuyBooster, applyWorkshop, type CardAction } from "./cardRules";
 import { withLegacyBonus } from "./quests";
 import { cloudEnabled, serverCardAction, type ServerCardResult } from "./cloud";
 import { claimLocalQuest, openLocalBooster, read, updateCollection } from "./store";
@@ -30,6 +30,15 @@ export async function runCardAction(action: CardAction, pool: Card[]): Promise<S
     if (action.type === "buyBooster") {
       const ratings = Object.keys(read().ratings).length;
       return updateCollection((c) => applyBuyBooster(withLegacyBonus(c, ratings))) ?? { error: "Pas assez de pièces pour acheter un booster." };
+    }
+    if (action.type === "advent") {
+      let error = "Action impossible.";
+      const res = updateCollection((c) => {
+        const r = applyAdvent(c, action.day, pool);
+        if ("error" in r) error = r.error;
+        return "error" in r ? null : r;
+      });
+      return res ?? { error };
     }
     return updateCollection((c) => applyWorkshop(c, action, pool)) ?? { error: "Action impossible." };
   } finally {
