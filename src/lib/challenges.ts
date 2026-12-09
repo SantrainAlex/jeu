@@ -3,22 +3,22 @@
  * Chaque défi a plusieurs paliers (ex. 50, 100, 200 cartes différentes) ; on récupère un palier à la fois,
  * puis le suivant apparaît. Sans dépendance au navigateur, donc testable.
  *
- * Tout se mesure dans la collection (et le nombre de jeux notés), et c'est le serveur qui vérifie et donne la récompense.
+ * Tout se mesure dans la collection (pas les notes, pour ne pas pousser à noter au hasard), et c'est le serveur qui vérifie et donne la récompense.
  */
 import type { IconName } from "@/components/Icon";
 import type { Rarity } from "./cards";
 import type { Collection } from "./data";
 import type { Reward } from "./quests";
 
-export type ChallengeId = "album" | "or" | "epique" | "legendaire" | "boosters" | "notes" | "vitrail";
+export type ChallengeId = "album" | "or" | "epique" | "legendaire" | "boosters" | "vitrail";
 
 type Tier = { goal: number; reward: Reward };
 type Challenge = {
   id: ChallengeId;
   icon: IconName;
   label: (n: number) => string;
-  /** la valeur actuelle (`rated` = nombre total de jeux notés) */
-  measure: (c: Collection, rated: number) => number;
+  /** la valeur actuelle */
+  measure: (c: Collection) => number;
   tiers: Tier[];
 };
 
@@ -62,13 +62,6 @@ export const CHALLENGES: Challenge[] = [
     tiers: [t(50, 1, 50), t(100, 2, 100), t(250, 3, 250), t(500, 5, 500), t(1000, 8, 1000), t(2000, 12, 2000)],
   },
   {
-    id: "notes",
-    icon: "star",
-    label: (n) => `Note ${n} jeux au total`,
-    measure: (_c, rated) => rated,
-    tiers: [t(25, 1, 50), t(50, 2, 100), t(100, 3, 200), t(200, 5, 400), t(400, 8, 800)],
-  },
-  {
     id: "vitrail",
     icon: "image",
     label: () => "Obtiens un vitrail numéroté",
@@ -96,12 +89,12 @@ export type ChallengeView = {
 };
 
 /** Où en est chaque défi (le palier pas encore récupéré, ou le dernier si tout est fini). */
-export function challengeBoard(c: Collection, rated: number): ChallengeView[] {
+export function challengeBoard(c: Collection): ChallengeView[] {
   return CHALLENGES.map((ch) => {
     const claimed = Math.min(ch.tiers.length, c.challenges?.[ch.id] ?? 0);
     const finished = claimed >= ch.tiers.length;
     const tier = ch.tiers[finished ? ch.tiers.length - 1 : claimed];
-    const value = ch.measure(c, rated);
+    const value = ch.measure(c);
     return {
       id: ch.id,
       icon: ch.icon,
@@ -118,8 +111,8 @@ export function challengeBoard(c: Collection, rated: number): ChallengeView[] {
 }
 
 /** Récupère le palier en cours d'un défi. Renvoie null s'il n'est pas atteint ou si tout est déjà récupéré. */
-export function claimChallenge(c: Collection, id: ChallengeId, rated: number): { collection: Collection; reward: Reward } | null {
-  const ch = challengeBoard(c, rated).find((x) => x.id === id);
+export function claimChallenge(c: Collection, id: ChallengeId): { collection: Collection; reward: Reward } | null {
+  const ch = challengeBoard(c).find((x) => x.id === id);
   if (!ch || ch.finished || !ch.done) return null;
   const { packs = 0, coins = 0 } = ch.reward;
   return {

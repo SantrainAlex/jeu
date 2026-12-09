@@ -151,9 +151,9 @@ export function applyClaim(
   return r && { collection: r.collection, reward: r.reward };
 }
 
-/** Récupère le palier en cours d'un défi (`rated` = nombre total de jeux notés). */
-export function applyChallenge(c: Collection, id: ChallengeId, rated: number): CardActionResult | null {
-  const r = claimChallenge(c, id, rated);
+/** Récupère le palier en cours d'un défi. */
+export function applyChallenge(c: Collection, id: ChallengeId): CardActionResult | null {
+  const r = claimChallenge(c, id);
   return r && { collection: r.collection, reward: r.reward };
 }
 
