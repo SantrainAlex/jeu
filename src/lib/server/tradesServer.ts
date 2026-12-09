@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
-import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
+import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import { loadCards } from "./cardsServer";
 
 export class TradeError extends Error {
@@ -133,6 +133,43 @@ async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: numb
   }
   await cancel();
   throw new TradeError("Trop de changements en même temps, réessaie.");
+}
+
+/**
+ * Les cartes qui sont arrivées dans ton album depuis `since` grâce aux autres joueurs : cadeaux reçus,
+ * et tes offres qu'un autre joueur a acceptées (tu reçois alors ce que tu demandais). 7 jours au plus.
+ */
+export async function arrivalsSince(sb: SupabaseClient, me: string, since: string): Promise<{ arrivals: Arrival[]; now: string }> {
+  const now = new Date().toISOString();
+  const floor = Math.max(Date.parse(since) || 0, Date.now() - 7 * DAY_MS);
+  const { data, error } = await sb
+    .from("card_trades")
+    .select(COLS)
+    .eq("status", "accepted")
+    .or(`from_user.eq.${me},to_user.eq.${me}`)
+    .gt("resolved_at", new Date(floor).toISOString())
+    .order("resolved_at", { ascending: true })
+    .limit(20);
+  if (error) throw error;
+  const rows = (data as TradeRow[]).filter((r) => (r.to_user === me ? isGift(r) : !isGift(r)));
+  if (!rows.length) return { arrivals: [], now };
+  const ids = [...new Set(rows.map((r) => (r.to_user === me ? r.from_user : r.to_user)))];
+  const { data: profiles, error: e } = await sb.from("profiles").select("user_id, username").in("user_id", ids);
+  if (e) throw e;
+  const names = new Map((profiles ?? []).map((p) => [p.user_id as string, p.username as string]));
+  return {
+    now,
+    arrivals: rows.map((r) => {
+      const gift = r.to_user === me;
+      return {
+        id: r.id,
+        kind: gift ? "gift" : "trade",
+        from: names.get(gift ? r.from_user : r.to_user) ?? "Un joueur",
+        cards: gift ? r.give : r.want,
+        at: r.resolved_at ?? r.created_at,
+      };
+    }),
+  };
 }
 
 /** Les offres restées sans réponse trop longtemps passent en « expirée ». */
