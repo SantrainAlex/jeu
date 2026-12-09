@@ -163,6 +163,19 @@ export async function runTrade(sb: SupabaseClient, me: string, action: TradeActi
 
     const { error } = await sb.from("card_trades").insert({ from_user: me, to_user: target.userId, give, want });
     if (error) throw error;
+    if (action.replaces) {
+      // contre-offre : l'offre que ce joueur t'avait faite est refusée (seulement si elle venait bien de lui, vers toi)
+      const { data: old, error: e } = await sb
+        .from("card_trades")
+        .update({ status: "refused", resolved_at: new Date().toISOString() })
+        .eq("id", action.replaces)
+        .eq("status", "pending")
+        .eq("from_user", target.userId)
+        .eq("to_user", me)
+        .select("id");
+      if (e) throw e;
+      if (old?.length) return { message: `Contre-offre envoyée à ${target.username} ! Son offre d'avant a été refusée.` };
+    }
     return { message: `Offre envoyée à ${target.username} ! Tu verras ici sa réponse.` };
   }
 

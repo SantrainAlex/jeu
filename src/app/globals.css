@@ -1422,3 +1422,6 @@ button.advent-box.opened:hover { border-color: var(--ink); }
 .fx-sound:hover { color: var(--ink); background: var(--surface-3); }
 @media (max-width: 560px) { .fx-hud { gap: 12px; padding: 8px 6px 8px 12px; } }
 .sound-toggle { display: flex; align-items: center; gap: 0.5rem; margin: 1.25rem 0 0.5rem; cursor: pointer; }
+
+/* bouton qui ressemble à un lien (ex. « Ne pas refuser son offre ») */
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
