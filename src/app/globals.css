@@ -162,6 +162,15 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 
 /* Barre de recherche de l'en-tête */
 .header-search { position: relative; display: flex; align-items: center; width: 280px; max-width: 100%; }
+/* bouton pour couper le son, juste à côté de la recherche */
+.sound-button {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none; margin-left: -16px;
+  border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: border-color 0.13s ease;
+}
+.sound-button:hover { border-color: var(--ink-muted); }
+.sound-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sound-button.off { color: var(--ink-faint); }
 .header-search svg { position: absolute; left: 0.8rem; color: var(--ink-muted); pointer-events: none; }
 .header-search input {
   width: 100%; min-width: 0; height: 40px; padding: 0 0.9rem 0 2.4rem; border-radius: var(--radius-sm);
@@ -1087,6 +1096,7 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
   .top-nav { display: none; }
   .site-header { gap: 0.75rem; }
   .header-search { flex: 1; width: auto; }
+  .sound-button { margin-left: -4px; }
   /* 16 px minimum : sinon l'iPhone zoome sur la page quand on touche le champ */
   .header-search input { font-size: 1rem; padding-top: 0.45rem; padding-bottom: 0.45rem; }
   .tab-bar {

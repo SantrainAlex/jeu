@@ -8,6 +8,7 @@ import { HeaderSearch, HeaderSearchFallback } from "./HeaderSearch";
 import { SITE_NAME } from "@/lib/site";
 import { Icon, type IconName } from "./Icon";
 import { Logo } from "./Logo";
+import { SoundButton } from "./SoundButton";
 
 type Item = { href: string; label: string; icon: IconName; match: (p: string) => boolean };
 
@@ -39,6 +40,7 @@ export function SiteNav() {
         <Suspense fallback={<HeaderSearchFallback />}>
           <HeaderSearch />
         </Suspense>
+        <SoundButton />
         <AccountLink />
       </header>
       <nav className="tab-bar" aria-label="Navigation">
