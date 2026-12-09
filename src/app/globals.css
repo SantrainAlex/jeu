@@ -1367,3 +1367,57 @@ button.advent-box.opened:hover { border-color: var(--ink); }
 .advent-kind { position: absolute; left: 3px; top: 3px; padding: 1px 5px; border-radius: var(--radius-xs); font-size: 0.6rem; font-weight: 700; }
 .advent-kind.new { background: var(--gg); color: var(--on-gg); }
 .advent-kind.dup { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); }
+
+/* Animation des gains : pièces qui s'envolent vers la pile, booster qui tombe dans la réserve */
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+.fx-layer > * { position: absolute; top: 0; left: 0; will-change: transform; }
+.fx-coin { width: 22px; height: 22px; box-shadow: inset 0 0 0 2px var(--on-gg), inset 0 0 0 5px var(--gg), 0 0 12px color-mix(in srgb, var(--gg) 60%, transparent); }
+.fx-pack {
+  width: 44px; height: 65px; border-radius: var(--radius-sm); overflow: hidden; display: grid; place-items: end center; padding-bottom: 8px;
+  color: var(--on-raid); box-shadow: var(--shadow-card);
+  background: repeating-linear-gradient(135deg, var(--pattern-ink) 0 2px, transparent 2px 7px), var(--raid);
+}
+.fx-pack-top {
+  position: absolute; top: 0; left: 0; right: 0; height: 7px; border-bottom: 1px dashed var(--on-raid);
+  background: repeating-linear-gradient(90deg, var(--pattern-ink) 0 3px, transparent 3px 6px), var(--raid);
+}
+.fx-pack-label { font: 800 7px/1 var(--font-display), sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
+.fx-hud {
+  position: fixed; top: calc(var(--header-h) + 12px); left: 50%; z-index: 80; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 18px; padding: 10px 10px 10px 16px;
+  background: var(--surface); color: var(--ink); border: 2px solid var(--gg); border-radius: var(--radius-sticker);
+  box-shadow: var(--shadow-pop); animation: fx-in 0.3s var(--ease) both;
+}
+.fx-hud.leaving { animation: fx-out 0.35s var(--ease) forwards; }
+@keyframes fx-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.9); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes fx-out { to { opacity: 0; transform: translate(-50%, -16px) scale(0.95); } }
+.fx-part { display: flex; align-items: center; gap: 10px; }
+.fx-numbers { display: grid; line-height: 1.15; min-width: 5.5em; }
+.fx-gain { color: var(--gg); font-weight: 700; font-size: 1.05rem; }
+.fx-total { white-space: nowrap; font-size: 0.78rem; color: var(--ink-muted); display: inline-block; }
+.fx-total.mono { animation: fx-tick 0.25s var(--ease); }
+@keyframes fx-tick { 40% { color: var(--gg); transform: scale(1.12); } }
+.fx-pile { position: relative; width: 30px; height: 46px; flex: none; }
+.fx-pile-coin {
+  position: absolute; left: 0; width: 30px; height: 12px; border-radius: 50%;
+  background: var(--gg); border: 2px solid var(--on-gg); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--on-gg) 35%, var(--gg));
+}
+.fx-pile-coin.new { animation: fx-stack 0.22s var(--ease) both; }
+@keyframes fx-stack { from { transform: translateY(-10px) scaleX(0.8); } 60% { transform: translateY(1px) scaleX(1.08); } }
+.fx-slot {
+  display: grid; place-items: center; width: 32px; height: 46px; flex: none; border-radius: var(--radius-xs);
+  border: 2px dashed var(--raid); color: var(--on-raid);
+}
+.fx-slot.filled {
+  border-style: solid; border-color: var(--on-raid);
+  background: repeating-linear-gradient(135deg, var(--pattern-ink) 0 2px, transparent 2px 7px), var(--raid);
+  animation: fx-land 0.3s var(--ease);
+}
+@keyframes fx-land { 0% { transform: scale(1.25); } 60% { transform: scale(0.92); } }
+.fx-sound {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm); flex: none;
+  background: transparent; border: none; color: var(--ink-muted); cursor: pointer;
+}
+.fx-sound:hover { color: var(--ink); background: var(--surface-3); }
+@media (max-width: 560px) { .fx-hud { gap: 12px; padding: 8px 6px 8px 12px; } }
+.sound-toggle { display: flex; align-items: center; gap: 0.5rem; margin: 1.25rem 0 0.5rem; cursor: pointer; }

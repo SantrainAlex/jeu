@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { cloudEnabled, redeemPromoCode, useCloud } from "@/lib/cloud";
 import { rewardLabel } from "@/lib/quests";
+import { celebrate, gainBetween } from "@/lib/rewardFx";
+import { read } from "@/lib/store";
 
 /** Saisir un code promo (ex. « Bienvenue ») pour recevoir des boosters ou des pièces. */
 export function PromoCodeForm() {
@@ -29,9 +31,12 @@ export function PromoCodeForm() {
     e.preventDefault();
     if (sending || !value.trim()) return;
     setSending(true);
+    const before = read();
     const r = await redeemPromoCode(value);
     setSending(false);
     if ("error" in r) return setMessage({ ok: false, text: r.error });
+    const after = read();
+    celebrate(gainBetween(before.collection, after.collection, Object.keys(before.ratings).length));
     setValue("");
     setMessage({ ok: true, text: `Code validé ! Tu reçois ${rewardLabel(r.reward)}.` });
   }
