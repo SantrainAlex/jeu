@@ -96,13 +96,15 @@ export default function WorkshopPage() {
   const tradeCount = pickTotal(tradePicks);
   /** Coche tous les doublons visibles (en gardant 1 exemplaire de chaque carte). */
   const pickAllVisible = () =>
-    setRecyclePicks(
-      Object.fromEntries(
+    setRecyclePicks({
+      // garde ce qui est déjà choisi dans les autres raretés
+      ...recyclePicks,
+      ...Object.fromEntries(
         owned
           .filter((o) => duplicates(o) > 0 && (!recycleRarity || o.card.rarity === recycleRarity))
           .map((o) => [o.card.id, duplicates(o)]),
       ),
-    );
+    });
 
   const cloud = useCloud();
   const [busy, setBusy] = useState(false);
