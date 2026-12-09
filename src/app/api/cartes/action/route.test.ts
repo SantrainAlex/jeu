@@ -127,4 +127,22 @@ describe("POST /api/cartes/action", () => {
     for (let i = 0; i < 8; i++) expect((await call({ type: "booster" })).status).toBe(200);
     expect((await call({ type: "booster" })).status).toBe(409);
   });
+
+  it("calendrier de l'Avent : ouvre une case passée une seule fois, refuse les cases à venir", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T11:00:00Z"));
+    try {
+      const res = await call({ type: "advent", day: 2 });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.advent.day).toBe(2);
+      expect(body.card).toBeTruthy();
+      expect(body.collection.cards[body.card.id].count).toBe(1);
+      expect((await call({ type: "advent", day: 2 })).status).toBe(409);
+      expect((await call({ type: "advent", day: 10 })).status).toBe(409);
+      expect((await call({ type: "advent", day: 99 })).status).toBe(400);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
