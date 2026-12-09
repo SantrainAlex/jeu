@@ -166,7 +166,7 @@ export default function TradesPage() {
                 <p>
                   <strong>{t.other}</strong> te propose <span className="muted small">· jusqu&apos;au {dateFr(t.expiresAt)}</span>
                 </p>
-                <OfferSides youGive={t.want} youGet={t.give} />
+                <OfferSides youGive={t.want} youGet={t.give} isNew={(id) => !collection.cards[id]} />
                 <div className="row-actions">
                   <button type="button" className="button" disabled={busy} onClick={() => act({ type: "accept", id: t.id })}>
                     Accepter
@@ -258,7 +258,7 @@ export default function TradesPage() {
                 <p>
                   À <strong>{t.other}</strong> <span className="muted small">· jusqu&apos;au {dateFr(t.expiresAt)}</span>
                 </p>
-                <OfferSides youGive={t.give} youGet={t.want} />
+                <OfferSides youGive={t.give} youGet={t.want} isNew={(id) => !collection.cards[id]} />
                 <button type="button" className="button ghost" disabled={busy} onClick={() => act({ type: "cancel", id: t.id })}>
                   Annuler l&apos;offre
                 </button>
@@ -289,7 +289,8 @@ export default function TradesPage() {
   );
 }
 
-function Items({ items }: { items: TradeItem[] }) {
+/** isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »). */
+function Items({ items, isNew }: { items: TradeItem[]; isNew?: (id: number) => boolean }) {
   return (
     <ul className="trade-items">
       {items.map((it) => {
@@ -304,7 +305,9 @@ function Items({ items }: { items: TradeItem[] }) {
               <span className="muted small">
                 <span className="dot" style={{ background: r.color }} /> {r.label}
                 {it.n > 1 ? ` · ×${it.n}` : ""}
+                {isNew && !isNew(it.id) && " · Tu l'as déjà"}
               </span>
+              {isNew?.(it.id) && <span className="badge-new">Nouvelle pour toi</span>}
             </span>
           </li>
         );
@@ -313,7 +316,7 @@ function Items({ items }: { items: TradeItem[] }) {
   );
 }
 
-function OfferSides({ youGive, youGet }: { youGive: TradeItem[]; youGet: TradeItem[] }) {
+function OfferSides({ youGive, youGet, isNew }: { youGive: TradeItem[]; youGet: TradeItem[]; isNew?: (id: number) => boolean }) {
   return (
     <div className="trade-sides">
       <div>
@@ -323,7 +326,7 @@ function OfferSides({ youGive, youGet }: { youGive: TradeItem[]; youGet: TradeIt
       <span className="trade-arrow" aria-hidden="true">⇄</span>
       <div>
         <p className="muted small">Tu reçois</p>
-        <Items items={youGet} />
+        <Items items={youGet} isNew={isNew} />
       </div>
     </div>
   );
