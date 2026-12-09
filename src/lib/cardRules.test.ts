@@ -19,6 +19,15 @@ describe("parseAction (demandes venues du navigateur)", () => {
     expect(parseAction({ type: "buyBooster", price: 0 })).toEqual({ type: "buyBooster" });
     expect(parseAction({ type: "craft", id: 3, card: card(3, "commune") })).toEqual({ type: "craft", id: 3 });
   });
+  it("vérifie les doublons choisis", () => {
+    expect(parseAction({ type: "recycleSome", picks: [{ id: 1, n: 2, coins: 999 }] })).toEqual({ type: "recycleSome", picks: [{ id: 1, n: 2 }] });
+    expect(parseAction({ type: "recycleSome", picks: [] })).toBeNull();
+    expect(parseAction({ type: "recycleSome", picks: [{ id: 1, n: -1 }] })).toBeNull();
+    expect(parseAction({ type: "recycleSome", picks: [{ id: 1, n: 1.5 }] })).toBeNull();
+    expect(parseAction({ type: "tradeUp", rarity: "rare" })).toEqual({ type: "tradeUp", rarity: "rare" });
+    expect(parseAction({ type: "tradeUp", rarity: "rare", picks: [{ id: 4, n: 5 }] })).toEqual({ type: "tradeUp", rarity: "rare", picks: [{ id: 4, n: 5 }] });
+    expect(parseAction({ type: "tradeUp", rarity: "rare", picks: "tout" })).toBeNull();
+  });
 });
 
 describe("addPack", () => {

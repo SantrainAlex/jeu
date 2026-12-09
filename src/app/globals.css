@@ -751,10 +751,15 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .workshop-table .strong { color: var(--gold); }
 .trade-list { display: grid; gap: 0.5rem; margin-top: 1rem; }
 .trade-row {
-  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 1rem;
+  display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 1rem;
   padding: 0.6rem 0.75rem; border: 0; border-radius: var(--radius-sm); background: var(--surface-2);
 }
 .gift { width: 180px; margin-top: 1.25rem; }
+.dup-chooser { margin-top: 1rem; }
+.dup-chooser h3 { margin: 0 0 0.5rem; font-size: 1rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.dup-pick-list { max-height: 24rem; }
+.dup-pick-list .craft-name { white-space: normal; }
+.dup-pick-list .dup-pick-info { display: block; margin: 0.1rem 0 0; }
 .craft-list { list-style: none; display: grid; gap: 0.4rem; margin-top: 0.5rem; }
 .craft-list li {
   display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.75rem;
@@ -767,7 +772,7 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
   .craft-list li { grid-template-columns: auto 1fr auto; }
   .craft-list li .small { display: none; }
   .trade-row { grid-template-columns: 1fr auto; }
-  .trade-row .button { grid-column: 1 / -1; }
+  .trade-row .button { grid-column: span 1; }
   .sort-select { margin-left: 0; }
   .panel { padding: 1.1rem; }
 }

@@ -99,6 +99,45 @@ export function recycleAll(c: Collection, keep = 1): { collection: Collection; c
   return { collection: { ...c, cards, coinsEarned: c.coinsEarned + gained }, coins: gained, cards: count };
 }
 
+/** Un choix de doublons : combien d'exemplaires de chaque carte le joueur accepte de donner. */
+export type Pick = { id: number; n: number };
+
+/** Nombre maximum de cartes différentes dans un choix (limite les demandes énormes). */
+export const MAX_PICKS = 500;
+
+/**
+ * Vérifie un choix de doublons fait par le joueur : chaque carte doit être à lui, sans dépasser ses doublons
+ * (le dernier exemplaire reste toujours), sans carte en double dans la liste. Renvoie null si le choix est invalide.
+ */
+function checkPicks(c: Collection, picks: Pick[], rarity?: Rarity) {
+  if (!picks.length || picks.length > MAX_PICKS) return null;
+  const seen = new Set<number>();
+  const list: { id: number; n: number; o: OwnedCard }[] = [];
+  for (const { id, n } of picks) {
+    const o = c.cards[id];
+    if (seen.has(id) || !o || !Number.isSafeInteger(n) || n < 1 || n > duplicates(o)) return null;
+    if (rarity && o.card.rarity !== rarity) return null;
+    seen.add(id);
+    list.push({ id, n, o });
+  }
+  return list;
+}
+
+/** Recycle exactement les doublons choisis par le joueur. Renvoie null si le choix n'est pas possible. */
+export function recycleSome(c: Collection, picks: Pick[]): { collection: Collection; coins: number; cards: number } | null {
+  const list = checkPicks(c, picks);
+  if (!list) return null;
+  const cards = { ...c.cards };
+  let gained = 0;
+  let count = 0;
+  for (const { id, n, o } of list) {
+    cards[id] = spend(o, n);
+    gained += n * RECYCLE_VALUE[o.card.rarity];
+    count += n;
+  }
+  return { collection: { ...c, cards, coinsEarned: c.coinsEarned + gained }, coins: gained, cards: count };
+}
+
 /** Recycle un seul doublon d'une carte précise. */
 export function recycleOne(c: Collection, id: number): Collection | null {
   const o = c.cards[id];
@@ -124,8 +163,9 @@ export function tradeUpAvailable(c: Collection, rarity: Rarity) {
 }
 
 /**
- * Donne TRADE_UP_COUNT doublons de `rarity` (ceux dont tu as le plus d'exemplaires partent en premier)
- * et reçoit une carte au hasard de la rareté au-dessus.
+ * Donne TRADE_UP_COUNT doublons de `rarity` et reçoit une carte au hasard de la rareté au-dessus.
+ * Sans `picks`, ceux dont tu as le plus d'exemplaires partent en premier ; avec `picks`, ce sont exactement
+ * les doublons choisis (il en faut TRADE_UP_COUNT, tous de cette rareté).
  */
 export function tradeUp(
   c: Collection,
@@ -133,6 +173,7 @@ export function tradeUp(
   pool: Card[],
   random: () => number = Math.random,
   now = new Date().toISOString(),
+  picks?: Pick[],
 ): { collection: Collection; card: Card } | null {
   const target = nextRarity(rarity);
   if (!target || tradeUpAvailable(c, rarity) < TRADE_UP_COUNT) return null;
@@ -140,7 +181,11 @@ export function tradeUp(
   if (!candidates.length) return null;
 
   const cards = { ...c.cards };
-  for (let left = TRADE_UP_COUNT; left > 0; left--) {
+  if (picks) {
+    const list = checkPicks(c, picks, rarity);
+    if (!list || list.reduce((s, p) => s + p.n, 0) !== TRADE_UP_COUNT) return null;
+    for (const { id, n, o } of list) cards[id] = spend(o, n);
+  } else for (let left = TRADE_UP_COUNT; left > 0; left--) {
     // la carte avec le plus de doublons donne un exemplaire, puis on recommence
     const [id, o] = Object.entries(cards)
       .filter(([, o]) => o.card.rarity === rarity && duplicates(o) > 0)
