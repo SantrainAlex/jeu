@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADVENT_DAYS, ADVENT_PRIZES, adventClock, nextDayIn, openAdventDay, openedThisYear } from "./advent";
+import { ADVENT_DAYS, ADVENT_PRIZES, adventClock, nextDayIn, openAdventDay, openedThisYear, wonCards } from "./advent";
 import type { Card } from "./cards";
 import { EMPTY_COLLECTION, coins } from "./data";
 
@@ -64,9 +64,29 @@ describe("calendrier de l'Avent", () => {
       c = r.collection;
     }
     expect(openedThisYear(c, dec27)).toHaveLength(24);
-    expect(c.advent?.opened.at(-1)).toMatchObject({ day: 24, coins: 300, card: { rarity: "legendaire" } });
+    const last = c.advent!.opened.at(-1)!;
+    expect(last).toMatchObject({ day: 24, coins: 900, card: { rarity: "legendaire" } });
+    expect(wonCards(last)).toHaveLength(3);
     // l'année suivante, tout recommence
     expect(openedThisYear(c, Date.parse("2027-12-01T10:00:00Z"))).toHaveLength(0);
+  });
+
+  it("cases x2 / x3 : pièces multipliées et plusieurs cartes différentes", () => {
+    const dec23 = Date.parse("2026-12-23T10:00:00Z");
+    const r15 = openAdventDay(EMPTY_COLLECTION, 15, pool, dec23);
+    if ("error" in r15) throw new Error(r15.error);
+    expect(r15.opened.coins).toBe(300);
+    const r22 = openAdventDay(EMPTY_COLLECTION, 22, pool, dec23, () => 0);
+    if ("error" in r22) throw new Error(r22.error);
+    const won = wonCards(r22.opened);
+    // 2 épiques différentes dans le catalogue de test, puis une 3e qui est forcément un doublon
+    expect(won.map((w) => w.card.rarity)).toEqual(["epique", "epique", "epique"]);
+    expect(new Set(won.slice(0, 2).map((w) => w.card.id)).size).toBe(2);
+    expect(won.map((w) => w.isNew)).toEqual([true, true, false]);
+    expect(Object.values(r22.collection.cards).reduce((n, o) => n + o.count, 0)).toBe(3);
+    const r23 = openAdventDay(EMPTY_COLLECTION, 23, pool, dec23);
+    if ("error" in r23) throw new Error(r23.error);
+    expect(coins(r23.collection)).toBe(750);
   });
 
   it("sans carte disponible, refuse sans rien changer", () => {
