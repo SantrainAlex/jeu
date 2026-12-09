@@ -74,8 +74,11 @@ export function CardArrivals() {
   }, []);
 
   // la carte file se ranger dans l'onglet « Cartes » du menu, qui sautille en la recevant
+  const leaving = useRef(false);
   const leave = useCallback(() => {
-    if (phase === "out") return;
+    // une seule sortie par carte (clic et minuterie peuvent arriver ensemble)
+    if (leaving.current) return;
+    leaving.current = true;
     setPhase("out");
     const el = cardRef.current;
     const tab = [...document.querySelectorAll<HTMLAnchorElement>('a[href="/cartes"]')].find((a) => a.getBoundingClientRect().width > 0);
@@ -99,11 +102,12 @@ export function CardArrivals() {
       ],
       { duration: 700, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" },
     ).onfinish = land;
-  }, [phase, next]);
+  }, [next]);
 
   // arrivée : chute + retournement, puis fanfare ; elle repart toute seule au bout de quelques secondes
   useEffect(() => {
     if (!show) return;
+    leaving.current = false;
     const still = reducedMotion();
     if (!still) playWhoosh();
     const timers = [
