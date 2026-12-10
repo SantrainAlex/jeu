@@ -85,11 +85,17 @@ export function recyclePreview(c: Collection, keep = 1) {
   };
 }
 
-export function recycleAll(c: Collection, keep = 1): { collection: Collection; coins: number; cards: number } {
+/** Recycle tous les doublons (en gardant `keep` exemplaires), seulement pour les raretés choisies si `rarities` est donné. */
+export function recycleAll(
+  c: Collection,
+  keep = 1,
+  rarities?: Rarity[],
+): { collection: Collection; coins: number; cards: number } {
   const cards = { ...c.cards };
   let gained = 0;
   let count = 0;
   for (const [id, o] of Object.entries(cards)) {
+    if (rarities && !rarities.includes(o.card.rarity)) continue;
     const n = duplicates(o, keep);
     if (!n) continue;
     cards[id] = spend(o, n);

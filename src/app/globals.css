@@ -767,6 +767,10 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .workshop-table .num { text-align: right; }
 .workshop-table .mono { color: var(--muted); }
 .workshop-table .strong { color: var(--gold); }
+.workshop-table tr.off td { opacity: 0.45; }
+.workshop-table .rarity-check { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.workshop-table .rarity-check input { width: 1rem; height: 1rem; accent-color: var(--primary); cursor: pointer; margin: 0; }
+.workshop-table .rarity-check input:disabled { cursor: default; }
 .trade-list { display: grid; gap: 0.5rem; margin-top: 1rem; }
 .trade-row {
   display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 1rem;
@@ -1540,3 +1544,8 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 }
 @keyframes news-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .news-badge { animation: none; } }
+@media (max-width: 560px) {
+  .workshop-table { font-size: 0.88rem; }
+  .workshop-table th, .workshop-table td { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .workshop-table th { letter-spacing: 0.02em; }
+}
