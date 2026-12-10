@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { TradingCard } from "./TradingCard";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { playCoin, playFanfare, playWhoosh, reducedMotion } from "@/lib/rewardFx";
+import { ownsGame } from "@/lib/sameGame";
 import { read } from "@/lib/store";
 import type { Arrival } from "@/lib/trades";
 
@@ -41,7 +42,7 @@ export function CardArrivals() {
     // tel qu'il est dans ce navigateur, avant de le recharger
     const album = read().collection.cards;
     const shows = res.arrivals.flatMap((a) =>
-      a.cards.map((c, index) => ({ ...a, cards: [{ ...c, isNew: c.isNew ?? !album[c.id] }], index, id: `${a.id}-${c.id}` })),
+      a.cards.map((c, index) => ({ ...a, cards: [{ ...c, isNew: c.isNew ?? !ownsGame(album, c.card) }], index, id: `${a.id}-${c.id}` })),
     );
     setQueue((q) => [...q, ...shows.filter((a) => !q.some((x) => x.id === a.id))]);
     refreshCards();
