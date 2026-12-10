@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Rarity } from "./cards";
 import { EMPTY_COLLECTION, coins, copies, type Collection } from "./data";
-import { BOOSTER_PRICE, CRAFT_PRICE, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
+import { BOOSTER_PRICE, CRAFT_PRICE, MAX_BUY, affordableBoosters, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
 
 const card = (id: number, rarity: Rarity = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, released: null, rarity });
 
@@ -77,6 +77,22 @@ describe("acheter un booster", () => {
     expect(coins(next)).toBe(10);
     expect(next.extraPacks).toBe(3);
     expect(buyBooster(next)).toBeNull();
+  });
+  it("achète plusieurs boosters d'un coup : avec 500 pièces, 3 (450) et pas 4", () => {
+    const c = withCards([], { coinsEarned: 500 });
+    expect(affordableBoosters(coins(c))).toBe(3);
+    expect(buyBooster(c, 4)).toBeNull();
+    const next = buyBooster(c, 3)!;
+    expect(coins(next)).toBe(50);
+    expect(next.extraPacks).toBe(3);
+  });
+  it("refuse une quantité impossible", () => {
+    const c = withCards([], { coinsEarned: 1_000_000 });
+    expect(buyBooster(c, 0)).toBeNull();
+    expect(buyBooster(c, -1)).toBeNull();
+    expect(buyBooster(c, 2.5)).toBeNull();
+    expect(buyBooster(c, MAX_BUY + 1)).toBeNull();
+    expect(affordableBoosters(coins(c))).toBe(MAX_BUY);
   });
 });
 
