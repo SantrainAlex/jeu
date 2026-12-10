@@ -140,9 +140,9 @@ export default function AlbumPage() {
             type="button"
             className={filter === "ancienne" ? "chip active" : "chip"}
             onClick={() => setFilter("ancienne")}
-            title="Cartes gagnées avant que le catalogue des boosters change : tu les gardes, mais elles ne sortent plus."
+            title="Ces jeux ne font plus partie des 1000 jeux les plus populaires : tu gardes tes cartes, mais on ne peut plus les gagner en booster."
           >
-            Plus en booster {stats.old}
+            Retirées des boosters {stats.old}
           </button>
         )}
         <button
