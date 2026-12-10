@@ -180,6 +180,8 @@ export async function serverCardAction(action: CardAction): Promise<ServerCardRe
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify(action),
+      // les actions passent l'une après l'autre : une demande bloquée ne doit pas bloquer toutes les suivantes
+      signal: AbortSignal.timeout(30_000),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
