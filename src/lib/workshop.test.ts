@@ -26,6 +26,16 @@ describe("atelier", () => {
     expect(recycleOne(r.collection, 1)).toBeNull();
   });
 
+  it("ne recycle que les raretés choisies", () => {
+    const c = withCards([[card(1), 4], [card(2, "rare"), 3], [card(3, "epique"), 2]]);
+    const r = recycleAll(c, 1, ["commune"]);
+    expect(r.cards).toBe(3);
+    expect(r.coins).toBe(3 * RECYCLE_VALUE.commune);
+    expect(copies(r.collection.cards[2])).toBe(3);
+    expect(copies(r.collection.cards[3])).toBe(2);
+    expect(recycleAll(c, 1, []).cards).toBe(0);
+  });
+
   it("peut garder plusieurs exemplaires de chaque carte", () => {
     const c = withCards([[card(1), 7], [card(2), 3]]);
     expect(recyclePreview(c, 5).cards).toBe(2);

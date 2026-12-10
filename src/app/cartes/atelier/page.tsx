@@ -39,6 +39,8 @@ export default function WorkshopPage() {
   const [{ collection }, ready] = useStore();
   const [pool, setPool] = useState<Card[] | null>(null);
   const [keep, setKeep] = useState(1);
+  // « Tout d'un coup » : raretés décochées, dont les doublons restent dans l'album
+  const [skipped, setSkipped] = useState<Rarity[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [gift, setGift] = useState<Card | null>(null);
@@ -60,7 +62,17 @@ export default function WorkshopPage() {
   }, []);
 
   const wallet = coins(collection);
-  const preview = recyclePreview(collection, keep);
+  const fullPreview = recyclePreview(collection, keep);
+  const chosen = fullPreview.byRarity.filter((r) => !skipped.includes(r.id));
+  const preview = {
+    byRarity: fullPreview.byRarity,
+    cards: chosen.reduce((s, r) => s + r.cards, 0),
+    coins: chosen.reduce((s, r) => s + r.coins, 0),
+  };
+  const toggleRarity = (id: Rarity) => {
+    setSkipped((list) => (list.includes(id) ? list.filter((r) => r !== id) : [...list, id]));
+    setConfirming(false);
+  };
   const poolById = pool ? new Map(pool.map((c) => [c.id, c])) : null;
   // les cartes déjà possédées prennent l'image actuelle (jaquette verticale quand elle existe)
   const owned = Object.values(collection.cards).map((o) => ({ ...o, card: withPoolArt(o.card, poolById) }));
@@ -260,7 +272,9 @@ export default function WorkshopPage() {
             </button>
           ))}
         </div>
-        <p className="muted small">{KEEP_OPTIONS.find((k) => k.keep === keep)?.hint}</p>
+        <p className="muted small">
+          {KEEP_OPTIONS.find((k) => k.keep === keep)?.hint} Décoche une rareté pour garder tous ses doublons.
+        </p>
         <table className="workshop-table">
           <thead>
             <tr>
@@ -271,20 +285,34 @@ export default function WorkshopPage() {
             </tr>
           </thead>
           <tbody>
-            {[...preview.byRarity].reverse().map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <RarityGlyph rarity={r.id} /> {r.label}
-                </td>
-                <td className="num mono">+{n(RECYCLE_VALUE[r.id])}</td>
-                <td className="num mono">{n(r.cards)}</td>
-                <td className="num mono strong">{r.coins ? `+${n(r.coins)}` : "–"}</td>
-              </tr>
-            ))}
+            {[...preview.byRarity].reverse().map((r) => {
+              const on = !skipped.includes(r.id);
+              return (
+                <tr key={r.id} className={on ? undefined : "off"}>
+                  <td>
+                    <label className="rarity-check">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={r.cards === 0}
+                        onChange={() => toggleRarity(r.id)}
+                        aria-label={`Recycler les doublons ${r.label}`}
+                      />
+                      <RarityGlyph rarity={r.id} /> {r.label}
+                    </label>
+                  </td>
+                  <td className="num mono">+{n(RECYCLE_VALUE[r.id])}</td>
+                  <td className="num mono">{n(r.cards)}</td>
+                  <td className="num mono strong">{on && r.coins ? `+${n(r.coins)}` : "–"}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {preview.cards === 0 ? (
-          <p className="muted">Aucun doublon à recycler.</p>
+          <p className="muted">
+            {fullPreview.cards === 0 ? "Aucun doublon à recycler." : "Coche au moins une rareté à recycler."}
+          </p>
         ) : confirming ? (
           <div className="row-actions">
             <button
@@ -292,7 +320,7 @@ export default function WorkshopPage() {
               className="button"
               disabled={busy}
               onClick={() =>
-                act({ type: "recycleAll", keep }, (r) =>
+                act({ type: "recycleAll", keep, ...(skipped.length ? { rarities: chosen.map((r) => r.id) } : {}) }, (r) =>
                   `Recyclage terminé : ${plural(r.cards ?? 0, "carte")} → +${plural(r.coins ?? 0, "pièce")}.`,
                 )
               }
