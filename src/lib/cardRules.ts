@@ -14,7 +14,7 @@ export type CardAction =
   | { type: "booster" }
   /** count : nombre de boosters achetés d'un coup (1 par défaut) */
   | { type: "buyBooster"; count: number }
-  | { type: "recycleAll"; keep: number }
+  | { type: "recycleAll"; keep: number; rarities?: Rarity[] }
   | { type: "recycleOne"; id: number }
   | { type: "recycleSome"; picks: Pick[] }
   | { type: "craft"; id: number }
@@ -77,8 +77,21 @@ export function parseAction(raw: unknown): CardAction | null {
       return { type: "tidy" };
     case "advent":
       return isId(a.day) && a.day >= 1 && a.day <= ADVENT_DAYS ? { type: "advent", day: a.day } : null;
-    case "recycleAll":
-      return isId(a.keep) && a.keep >= 1 && a.keep <= 100 ? { type: "recycleAll", keep: a.keep } : null;
+    case "recycleAll": {
+      if (!isId(a.keep) || a.keep < 1 || a.keep > 100) return null;
+      if (a.rarities === undefined) return { type: "recycleAll", keep: a.keep };
+      // raretés choisies par le joueur : liste non vide de raretés connues, sans doublon
+      const list = a.rarities;
+      if (
+        !Array.isArray(list) ||
+        !list.length ||
+        list.length > RARITIES.length ||
+        new Set(list).size !== list.length ||
+        !list.every((r) => RARITIES.some((x) => x.id === r))
+      )
+        return null;
+      return { type: "recycleAll", keep: a.keep, rarities: list as Rarity[] };
+    }
     case "recycleOne":
     case "craft":
     case "upgrade":
@@ -200,7 +213,7 @@ export function applyWorkshop(
 function workshopStep(c: Collection, action: WorkshopAction, pool: Card[], random: () => number): CardActionResult | null {
   switch (action.type) {
     case "recycleAll": {
-      const r = recycleAll(c, action.keep);
+      const r = recycleAll(c, action.keep, action.rarities);
       return r.cards ? r : null;
     }
     case "recycleSome":

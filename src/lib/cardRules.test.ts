@@ -14,6 +14,11 @@ describe("parseAction (demandes venues du navigateur)", () => {
     expect(parseAction({ type: "donne-moi-des-mythiques" })).toBeNull();
     expect(parseAction({ type: "craft", id: "1" })).toBeNull();
     expect(parseAction({ type: "recycleAll", keep: 0 })).toBeNull();
+    expect(parseAction({ type: "recycleAll", keep: 1, rarities: [] })).toBeNull();
+    expect(parseAction({ type: "recycleAll", keep: 1, rarities: ["divine"] })).toBeNull();
+    expect(parseAction({ type: "recycleAll", keep: 1, rarities: ["rare", "rare"] })).toBeNull();
+    expect(parseAction({ type: "recycleAll", keep: 1, rarities: "rare" })).toBeNull();
+    expect(parseAction({ type: "recycleAll", keep: 2, rarities: ["commune", "rare"] })).toEqual({ type: "recycleAll", keep: 2, rarities: ["commune", "rare"] });
     expect(parseAction({ type: "tradeUp", rarity: "divine" })).toBeNull();
   });
   it("ne garde que les champs utiles", () => {
