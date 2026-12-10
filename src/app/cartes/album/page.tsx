@@ -9,6 +9,7 @@ import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { albumGroup, albumStats } from "@/lib/album";
 
 type Sort = "rarete" | "doublons" | "nom" | "recent";
 const SORTS: { id: Sort; label: string }[] = [
@@ -21,7 +22,7 @@ const SORTS: { id: Sort; label: string }[] = [
 export default function AlbumPage() {
   const [{ collection }, ready] = useStore();
   const [pool, setPool] = useState<Card[] | null>(null);
-  const [filter, setFilter] = useState<Rarity | "tout">("tout");
+  const [filter, setFilter] = useState<Rarity | "ancienne" | "tout">("tout");
   const [onlyDups, setOnlyDups] = useState(false);
   const [sort, setSort] = useState<Sort>("rarete");
   const viewer = useCardViewer();
@@ -36,20 +37,20 @@ export default function AlbumPage() {
   const poolById = useMemo(() => (pool ? new Map(pool.map((c) => [c.id, c])) : null), [pool]);
   // les cartes déjà possédées prennent l'image actuelle (jaquette verticale quand elle existe)
   const owned = useMemo(
-    () => Object.values(collection.cards).map((o) => ({ ...o, card: withPoolArt(o.card, poolById) })),
+    () =>
+      Object.values(collection.cards)
+        .filter((o) => copies(o) >= 1)
+        .map((o) => ({ ...o, card: withPoolArt(o.card, poolById) })),
     [collection.cards, poolById],
   );
   const vitraux = collection.vitraux.map((v) => ({ ...v, card: withPoolArt(v.card, poolById) }));
-  const byRarity = (r: Rarity) => ({
-    owned: owned.filter((o) => o.card.rarity === r).length,
-    total: pool?.filter((c) => c.rarity === r).length ?? 0,
-  });
+  const stats = useMemo(() => albumStats(owned, pool), [owned, pool]);
   const order = RARITIES.map((r) => r.id).reverse(); // les plus rares d'abord
   const byRarityOrder = (a: (typeof owned)[number], b: (typeof owned)[number]) =>
     order.indexOf(a.card.rarity) - order.indexOf(b.card.rarity);
-  const dupCount = owned.reduce((s, o) => s + copies(o) - 1, 0);
+  const dupCount = stats.duplicates;
   const shown = owned
-    .filter((o) => (filter === "tout" || o.card.rarity === filter) && (!onlyDups || copies(o) > 1))
+    .filter((o) => (filter === "tout" || albumGroup(o.card, poolById) === filter) && (!onlyDups || copies(o) > 1))
     .sort(
       (a, b) =>
         (sort === "doublons"
@@ -70,8 +71,17 @@ export default function AlbumPage() {
       <h1>Mon album</h1>
       <CardTabs active="album" />
       <p className="muted">
-        {owned.length} carte{owned.length > 1 ? "s" : ""} différente{owned.length > 1 ? "s" : ""}
-        {pool?.length ? ` sur ${pool.length}` : ""} · {collection.packsOpened} booster{collection.packsOpened > 1 ? "s" : ""}{" "}
+        {pool?.length ? (
+          <>
+            {stats.inPool} carte{stats.inPool > 1 ? "s" : ""} sur {pool.length}
+            {stats.old > 0 ? ` (+ ${stats.old} qui ne sortent plus des boosters)` : ""}
+          </>
+        ) : (
+          <>
+            {owned.length} carte{owned.length > 1 ? "s" : ""} différente{owned.length > 1 ? "s" : ""}
+          </>
+        )}{" "}
+        · {collection.packsOpened} booster{collection.packsOpened > 1 ? "s" : ""}{" "}
         ouvert{collection.packsOpened > 1 ? "s" : ""} · <Link href="/cartes">Ouvrir un booster</Link>
       </p>
       <p className="muted">
@@ -85,7 +95,7 @@ export default function AlbumPage() {
           Toutes
         </button>
         {[...RARITIES].reverse().map((r) => {
-          const n = byRarity(r.id);
+          const n = stats.rarity(r.id);
           return (
             <button
               key={r.id}
@@ -96,10 +106,20 @@ export default function AlbumPage() {
             >
               <RarityGlyph rarity={r.id} />
               {r.label} {n.owned}
-              {pool ? `/${n.total}` : ""}
+              {pool?.length ? `/${n.total}` : ""}
             </button>
           );
         })}
+        {stats.old > 0 && (
+          <button
+            type="button"
+            className={filter === "ancienne" ? "chip active" : "chip"}
+            onClick={() => setFilter("ancienne")}
+            title="Cartes gagnées avant que le catalogue des boosters change : tu les gardes, mais elles ne sortent plus."
+          >
+            Plus en booster {stats.old}
+          </button>
+        )}
         <button
           type="button"
           className={onlyDups ? "chip active" : "chip"}
@@ -143,7 +163,9 @@ export default function AlbumPage() {
             ? "Ton album est vide pour l'instant. "
             : onlyDups
               ? "Aucun doublon ici pour l'instant. "
-              : "Aucune carte de cette rareté pour l'instant. "}
+              : filter === "ancienne"
+                ? "Aucune ancienne carte. "
+                : "Aucune carte de cette rareté pour l'instant. "}
           <Link href="/cartes">Ouvre un booster</Link> !
         </p>
       ) : (
