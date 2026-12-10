@@ -23,7 +23,13 @@ describe("parseAction (demandes venues du navigateur)", () => {
   });
   it("ne garde que les champs utiles", () => {
     expect(parseAction({ type: "booster", cards: [card(1, "mythique")] })).toEqual({ type: "booster" });
-    expect(parseAction({ type: "buyBooster", price: 0 })).toEqual({ type: "buyBooster" });
+    expect(parseAction({ type: "buyBooster", price: 0 })).toEqual({ type: "buyBooster", count: 1 });
+    expect(parseAction({ type: "buyBooster", count: 3 })).toEqual({ type: "buyBooster", count: 3 });
+    expect(parseAction({ type: "buyBooster", count: 0 })).toBeNull();
+    expect(parseAction({ type: "buyBooster", count: -2 })).toBeNull();
+    expect(parseAction({ type: "buyBooster", count: 1.5 })).toBeNull();
+    expect(parseAction({ type: "buyBooster", count: "3" })).toBeNull();
+    expect(parseAction({ type: "buyBooster", count: 10000 })).toBeNull();
     expect(parseAction({ type: "craft", id: 3, card: card(3, "commune") })).toEqual({ type: "craft", id: 3 });
   });
   it("vérifie les doublons choisis", () => {
@@ -71,7 +77,7 @@ describe("applyWorkshop", () => {
 describe("applyBuyBooster", () => {
   it("compte comme une action à l'atelier pour les quêtes", () => {
     const now = Date.UTC(2026, 11, 10, 10);
-    const r = applyBuyBooster({ ...EMPTY_COLLECTION, coinsEarned: BOOSTER_PRICE }, now)!;
+    const r = applyBuyBooster({ ...EMPTY_COLLECTION, coinsEarned: BOOSTER_PRICE }, 1, now)!;
     expect(r.collection.extraPacks).toBe(1);
     expect(questState(r.collection, "day", now).counts.workshop).toBe(1);
     expect(questState(r.collection, "week", now).counts.workshop).toBe(1);

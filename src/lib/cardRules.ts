@@ -8,11 +8,12 @@ import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
-import { MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, tradeUp, upgrade, type Pick } from "./workshop";
+import { MAX_BUY, MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, tradeUp, upgrade, type Pick } from "./workshop";
 
 export type CardAction =
   | { type: "booster" }
-  | { type: "buyBooster" }
+  /** count : nombre de boosters achetés d'un coup (1 par défaut) */
+  | { type: "buyBooster"; count: number }
   | { type: "recycleAll"; keep: number; rarities?: Rarity[] }
   | { type: "recycleOne"; id: number }
   | { type: "recycleSome"; picks: Pick[] }
@@ -69,7 +70,9 @@ export function parseAction(raw: unknown): CardAction | null {
     case "booster":
       return { type: "booster" };
     case "buyBooster":
-      return { type: "buyBooster" };
+      // sans quantité précisée : un seul booster
+      if (a.count === undefined) return { type: "buyBooster", count: 1 };
+      return isId(a.count) && a.count >= 1 && a.count <= MAX_BUY ? { type: "buyBooster", count: a.count } : null;
     case "tidy":
       return { type: "tidy" };
     case "advent":
@@ -181,11 +184,11 @@ export function applyAdvent(c: Collection, day: number, pool: Card[], now = Date
 }
 
 /**
- * Achète un booster avec ses pièces (il rejoint les boosters à ouvrir). Renvoie null s'il manque des pièces.
+ * Achète un ou plusieurs boosters avec ses pièces (il rejoint les boosters à ouvrir). Renvoie null s'il manque des pièces.
  * L'achat se fait aussi depuis l'atelier : il compte comme une action pour la quête « Fais une action à l'atelier ».
  */
-export function applyBuyBooster(c: Collection, now = Date.now()): CardActionResult | null {
-  const next = buyBooster(c);
+export function applyBuyBooster(c: Collection, count = 1, now = Date.now()): CardActionResult | null {
+  const next = buyBooster(c, count);
   return next && { collection: recordWorkshop(next, 0, now) };
 }
 

@@ -69,8 +69,8 @@ export async function POST(req: Request) {
         if (collection === before) return NextResponse.json({ collection });
         result = { collection };
       } else if (action.type === "buyBooster") {
-        result = applyBuyBooster(collection);
-        if (!result) return fail("Pas assez de pièces pour acheter un booster.", 409);
+        result = applyBuyBooster(collection, action.count);
+        if (!result) return fail(action.count > 1 ? `Pas assez de pièces pour acheter ${action.count} boosters.` : "Pas assez de pièces pour acheter un booster.", 409);
       } else if (action.type === "claimQuest") {
         result = applyClaim(collection, action, ratings.rated);
         if (!result) return fail("Cette quête n'est pas encore finie, ou sa récompense est déjà récupérée.", 409);

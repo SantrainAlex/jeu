@@ -24,6 +24,7 @@ import {
 import { runCardAction } from "@/lib/cardClient";
 import { coins } from "@/lib/data";
 import { BOOSTER_PRICE } from "@/lib/workshop";
+import { BuyBoosters } from "@/components/BuyBoosters";
 import { cloudEnabled, getVitrailsLeft, useCloud } from "@/lib/cloud";
 import { challengeBoard, type ChallengeId, type ChallengeView } from "@/lib/challenges";
 import {
@@ -167,26 +168,19 @@ export default function CardsPage() {
   // acheter un booster avec ses pièces (le serveur vérifie le solde et retire les pièces)
   const wallet = coins(collection);
   const [buyMsg, setBuyMsg] = useState<string | null>(null);
-  const buy = async () => {
+  const buy = async (count: number) => {
     if (!pool || busy) return;
     setActionError(null);
     setBuyMsg(null);
     setBusy(true);
-    const res = await runCardAction({ type: "buyBooster" }, pool.cards);
+    const res = await runCardAction({ type: "buyBooster", count }, pool.cards);
     setBusy(false);
     if ("error" in res) setActionError(res.error);
-    else setBuyMsg(`Booster acheté pour ${BOOSTER_PRICE} pièces !`);
+    else setBuyMsg(count > 1 ? `${count} boosters achetés pour ${(count * BOOSTER_PRICE).toLocaleString("fr-FR")} pièces !` : `Booster acheté pour ${BOOSTER_PRICE} pièces !`);
   };
   const buyBox = (
     <div className="booster-buy">
-      <button
-        type="button"
-        className="button ghost"
-        disabled={!ready || !pool || busy || signedOutWithAccounts || wallet < BOOSTER_PRICE}
-        onClick={buy}
-      >
-        Acheter un booster · <span className="mono">{BOOSTER_PRICE}</span> pièces
-      </button>
+      <BuyBoosters wallet={ready ? wallet : 0} disabled={!ready || !pool || busy || signedOutWithAccounts} onBuy={buy} />
       <span className="muted small">
         <span className="coin" aria-hidden="true" /> {ready ? wallet.toLocaleString("fr-FR") : "…"} pièce{wallet > 1 ? "s" : ""}
       </span>

@@ -92,6 +92,18 @@ describe("POST /api/cartes/action", () => {
     expect((await call({ type: "booster" })).status).toBe(409);
   });
 
+  it("achète plusieurs boosters d'un coup, en vérifiant le solde", async () => {
+    db.row = { collection: { ...EMPTY_COLLECTION, coinsEarned: 500 }, version: 0 };
+    // 4 boosters = 600 pièces : refusé, rien ne change
+    expect((await call({ type: "buyBooster", count: 4 })).status).toBe(409);
+    expect((db.row.collection as Collection).coinsSpent ?? 0).toBe(0);
+    expect((await call({ type: "buyBooster", count: -3 })).status).toBe(400);
+    expect((await call({ type: "buyBooster", count: 3 })).status).toBe(200);
+    const c = db.row.collection as Collection;
+    expect(c.coinsSpent).toBe(450);
+    expect(c.extraPacks).toBe(3);
+  });
+
   it("deux achats en même temps ne retirent pas les pièces deux fois de travers", async () => {
     db.row = { collection: { ...EMPTY_COLLECTION, coinsEarned: 150 }, version: 0 };
     db.racing = 1;

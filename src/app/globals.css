@@ -1549,3 +1549,9 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
   .workshop-table th, .workshop-table td { padding-left: 0.3rem; padding-right: 0.3rem; }
   .workshop-table th { letter-spacing: 0.02em; }
 }
+
+/* acheter plusieurs boosters d'un coup */
+.buy-boosters { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.buy-boosters .qty { display: inline-flex; align-items: center; gap: 0.25rem; }
+.buy-boosters .qty .button { min-width: 2.4rem; padding-left: 0.6rem; padding-right: 0.6rem; }
+.buy-boosters .qty-value { min-width: 2ch; text-align: center; font-size: 1.05rem; }

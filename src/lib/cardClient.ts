@@ -41,7 +41,7 @@ async function act(action: CardAction, pool: Card[]): Promise<ServerCardResult> 
   }
   if (action.type === "buyBooster") {
     const ratings = Object.keys(read().ratings).length;
-    return updateCollection((c) => applyBuyBooster(withLegacyBonus(c, ratings))) ?? { error: "Pas assez de pièces pour acheter un booster." };
+    return updateCollection((c) => applyBuyBooster(withLegacyBonus(c, ratings), action.count)) ?? { error: "Pas assez de pièces pour acheter un booster." };
   }
   if (action.type === "claimChallenge") {
     const ratings = Object.keys(read().ratings).length;

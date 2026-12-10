@@ -31,10 +31,18 @@ export const BOOSTER_PRICE = 150;
  * Achète un booster : retire les pièces et ajoute un booster en plus (il s'ajoute à la réserve, sans limite).
  * Renvoie null s'il n'y a pas assez de pièces.
  */
-export function buyBooster(c: Collection): Collection | null {
-  if (coins(c) < BOOSTER_PRICE) return null;
-  return { ...c, coinsSpent: c.coinsSpent + BOOSTER_PRICE, extraPacks: (c.extraPacks ?? 0) + 1 };
+export function buyBooster(c: Collection, count = 1): Collection | null {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_BUY) return null;
+  const price = BOOSTER_PRICE * count;
+  if (coins(c) < price) return null;
+  return { ...c, coinsSpent: c.coinsSpent + price, extraPacks: (c.extraPacks ?? 0) + count };
 }
+
+/** Nombre maximum de boosters qu'on peut acheter en une fois. */
+export const MAX_BUY = 50;
+
+/** Combien de boosters on peut s'offrir avec ce nombre de pièces (au plus MAX_BUY d'un coup). */
+export const affordableBoosters = (wallet: number): number => Math.min(MAX_BUY, Math.floor(Math.max(0, wallet) / BOOSTER_PRICE));
 
 /** Nombre de doublons d'une rareté à donner pour une carte de la rareté au-dessus. */
 export const TRADE_UP_COUNT = 5;

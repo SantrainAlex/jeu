@@ -5,6 +5,7 @@ import { RarityGlyph } from "@/components/RarityGlyph";
 import { useEffect, useMemo, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
+import { BuyBoosters } from "@/components/BuyBoosters";
 import { DuplicatePicker, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
 import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, rarityInfo, withPoolArt, type Card, type Rarity } from "@/lib/cards";
@@ -15,6 +16,7 @@ import { cloudEnabled, useCloud } from "@/lib/cloud";
 import { useStore } from "@/lib/store";
 import {
   BOOSTER_PRICE,
+  affordableBoosters,
   CRAFT_PRICE,
   FINISHES,
   RECYCLE_VALUE,
@@ -507,23 +509,32 @@ export default function WorkshopPage() {
 
       {/* ---------- Acheter un booster ---------- */}
       <section className="panel">
-        <h2>Acheter un booster</h2>
+        <h2>Acheter des boosters</h2>
         <p className="muted">
-          Échange tes pièces contre un booster de plus. Il s&apos;ajoute à tes boosters à ouvrir, même si ta réserve est pleine.
+          Échange tes pièces contre des boosters de plus ({n(BOOSTER_PRICE)} pièces chacun), un seul ou plusieurs d&apos;un coup. Ils
+          s&apos;ajoutent à tes boosters à ouvrir, même si ta réserve est pleine.
         </p>
         <div className="row-actions">
-          <button
-            type="button"
-            className="button"
-            disabled={busy || wallet < BOOSTER_PRICE}
-            onClick={() => act({ type: "buyBooster" }, () => "Booster acheté ! Il t'attend dans l'onglet Boosters.")}
-          >
-            Acheter un booster · <span className="mono">{n(BOOSTER_PRICE)}</span> pièces
-          </button>
+          <BuyBoosters
+            primary
+            wallet={wallet}
+            disabled={busy}
+            onBuy={(count) =>
+              act({ type: "buyBooster", count }, () =>
+                count > 1 ? `${count} boosters achetés ! Ils t'attendent dans l'onglet Boosters.` : "Booster acheté ! Il t'attend dans l'onglet Boosters.",
+              )
+            }
+          />
           <Link href="/cartes" className="button ghost">Ouvrir mes boosters</Link>
         </div>
-        {wallet < BOOSTER_PRICE && (
+        {wallet < BOOSTER_PRICE ? (
           <p className="muted small">Encore {n(BOOSTER_PRICE - wallet)} pièces : recycle des doublons ou termine des quêtes.</p>
+        ) : (
+          <p className="muted small">
+            Avec tes {n(wallet)} pièces, tu peux en acheter {n(affordableBoosters(wallet))}
+            {wallet - affordableBoosters(wallet) * BOOSTER_PRICE > 0 &&
+              ` (il te restera ${n(wallet - affordableBoosters(wallet) * BOOSTER_PRICE)} pièces)`}.
+          </p>
         )}
       </section>
 
