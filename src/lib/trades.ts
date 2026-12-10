@@ -7,6 +7,7 @@
 import type { Card } from "./cards";
 import type { Collection } from "./data";
 import { periodKey } from "./quests";
+import { findOwnedKey } from "./sameGame";
 import { duplicates } from "./workshop";
 
 export const TRADE_LIMITS = {
@@ -148,9 +149,11 @@ function take(c: Collection, items: TradeItem[]): Collection {
 function give(c: Collection, items: TradeItem[], at: string): Collection {
   const cards = { ...c.cards };
   for (const it of items) {
-    const prev = cards[it.id];
+    // le même jeu peut être rangé chez toi sous un autre numéro de carte : on ajoute l'exemplaire à celui-là
+    const key = findOwnedKey(cards, it.card) ?? String(it.id);
+    const prev = cards[key];
     const { id, name, image, cover, rarity, released } = it.card;
-    cards[it.id] = prev
+    cards[key] = prev
       ? { ...prev, count: prev.count + it.n }
       : { card: { id, name, image, cover, rarity, released }, count: it.n, firstAt: at };
   }

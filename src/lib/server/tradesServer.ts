@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
 import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import type { TradeNews } from "../news";
+import { ownsGame } from "../sameGame";
 import { loadCards, saveCards } from "./cardsServer";
 
 export class TradeError extends Error {
@@ -96,7 +97,7 @@ async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: numb
   const items = itemsFrom(mine.collection, [{ id: cardId, n: 1 }]);
   if (!items) throw new TradeError("Tu n'as plus de doublon de cette carte : ton dernier exemplaire reste toujours à toi.");
   // on retient si la carte était nouvelle pour lui, pour l'afficher dans ses « Cadeaux reçus »
-  const give = items.map((it) => ({ ...it, isNew: !theirs.collection.cards[it.id] }));
+  const give = items.map((it) => ({ ...it, isNew: !ownsGame(theirs.collection.cards, it.card) }));
 
   // on enregistre le cadeau d'abord, puis on recompte : deux envois en même temps ne peuvent pas dépasser la limite
   const { data: row, error } = await sb.from("card_trades").insert({ from_user: me, to_user: target.userId, give, want: [] }).select("id").single();

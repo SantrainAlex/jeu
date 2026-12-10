@@ -3,6 +3,7 @@ import { getCardPool } from "@/lib/cardPool";
 import { openPack, availablePacks, type PulledCard } from "@/lib/cards";
 import { addPack, applyAdvent, applyBuyBooster, applyChallenge, applyClaim, applyWorkshop, parseAction, type CardActionResult } from "@/lib/cardRules";
 import { withLegacyBonus } from "@/lib/quests";
+import { unifyWithPool } from "@/lib/sameGame";
 import {
   adminClient,
   claimVitrail,
@@ -41,7 +42,10 @@ export async function POST(req: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const row = await loadCards(sb, userId);
       // les boosters bonus de l'ancien système (1 tous les 3 jeux notés) pas encore ouverts sont gardés, 3 au plus
-      const collection = withLegacyBonus(row.collection, ratings.total);
+      let collection = withLegacyBonus(row.collection, ratings.total);
+      // un jeu qui a changé de numéro de carte (popularité RAWG/IGDB) est rangé sous son numéro actuel, pour ne plus
+      // l'annoncer « Nouvelle » ni l'avoir en double ; pas pendant un choix de doublons, qui cite les anciens numéros
+      if (!("picks" in action && action.picks)) collection = unifyWithPool(collection, pool);
       let result: CardActionResult | null;
 
       if (action.type === "booster") {
