@@ -68,6 +68,8 @@ export type Collection = {
   advent?: AdventState;
   /** défis : nombre de paliers déjà récupérés pour chaque défi */
   challenges?: Partial<Record<ChallengeId, number>>;
+  /** date (telle que la base l'écrit) de la dernière carte reçue d'un autre joueur déjà montrée en animation */
+  arrivalsSeenAt?: string;
 };
 
 export type Data = { profile: Profile; ratings: Record<string, Rating>; collection: Collection };

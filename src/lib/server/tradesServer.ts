@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
 import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
-import { loadCards } from "./cardsServer";
+import { loadCards, saveCards } from "./cardsServer";
 
 export class TradeError extends Error {
   constructor(message: string, public status = 409) {
@@ -136,40 +136,59 @@ async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: numb
 }
 
 /**
- * Les cartes qui sont arrivées dans ton album depuis `since` grâce aux autres joueurs : cadeaux reçus,
- * et tes offres qu'un autre joueur a acceptées (tu reçois alors ce que tu demandais). 7 jours au plus.
+ * Les cartes arrivées dans ton album grâce aux autres joueurs depuis la dernière fois qu'on te les a montrées :
+ * cadeaux reçus, et tes offres qu'un autre joueur a acceptées (tu reçois alors ce que tu demandais). 7 jours au plus.
+ * La date de la dernière carte montrée est gardée par le serveur dans ta collection (`arrivalsSeenAt`), telle que la base
+ * l'écrit (à la microseconde près) : chaque carte n'est montrée qu'une fois, même sur plusieurs pages ou appareils.
  */
-export async function arrivalsSince(sb: SupabaseClient, me: string, since: string): Promise<{ arrivals: Arrival[]; now: string }> {
-  const now = new Date().toISOString();
-  const floor = Math.max(Date.parse(since) || 0, Date.now() - 7 * DAY_MS);
-  const { data, error } = await sb
-    .from("card_trades")
-    .select(COLS)
-    .eq("status", "accepted")
-    .or(`from_user.eq.${me},to_user.eq.${me}`)
-    .gt("resolved_at", new Date(floor).toISOString())
-    .order("resolved_at", { ascending: true })
-    .limit(20);
-  if (error) throw error;
-  const rows = (data as TradeRow[]).filter((r) => (r.to_user === me ? isGift(r) : !isGift(r)));
-  if (!rows.length) return { arrivals: [], now };
-  const ids = [...new Set(rows.map((r) => (r.to_user === me ? r.from_user : r.to_user)))];
-  const { data: profiles, error: e } = await sb.from("profiles").select("user_id, username").in("user_id", ids);
-  if (e) throw e;
-  const names = new Map((profiles ?? []).map((p) => [p.user_id as string, p.username as string]));
-  return {
-    now,
-    arrivals: rows.map((r) => {
-      const gift = r.to_user === me;
-      return {
-        id: r.id,
-        kind: gift ? "gift" : "trade",
-        from: names.get(gift ? r.from_user : r.to_user) ?? "Un joueur",
-        cards: gift ? r.give : r.want,
-        at: r.resolved_at ?? r.created_at,
-      };
-    }),
-  };
+export async function claimArrivals(sb: SupabaseClient, me: string): Promise<{ arrivals: Arrival[] }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await loadCards(sb, me);
+    const seen = row.collection.arrivalsSeenAt;
+    if (!seen) {
+      // première fois : on ne rejoue pas les anciens cadeaux et échanges
+      const ok = await saveCards(sb, me, row, { ...row.collection, arrivalsSeenAt: new Date().toISOString() });
+      if (ok) return { arrivals: [] };
+      continue;
+    }
+    const weekAgo = new Date(Date.now() - 7 * DAY_MS).toISOString();
+    const { data, error } = await sb
+      .from("card_trades")
+      .select(COLS)
+      .eq("status", "accepted")
+      .or(`from_user.eq.${me},to_user.eq.${me}`)
+      .gt("resolved_at", seen)
+      .gt("resolved_at", weekAgo)
+      .order("resolved_at", { ascending: true })
+      .limit(20);
+    if (error) throw error;
+    const all = data as TradeRow[];
+    if (!all.length) return { arrivals: [] };
+    // on avance la date même pour les lignes qui ne te donnent rien (offres que tu as acceptées toi-même)
+    const last = all[all.length - 1].resolved_at!;
+    if (!(await saveCards(sb, me, row, { ...row.collection, arrivalsSeenAt: last }))) continue;
+
+    const rows = all.filter((r) => (r.to_user === me ? isGift(r) : !isGift(r)));
+    if (!rows.length) return { arrivals: [] };
+    const ids = [...new Set(rows.map((r) => (r.to_user === me ? r.from_user : r.to_user)))];
+    const { data: profiles, error: e } = await sb.from("profiles").select("user_id, username").in("user_id", ids);
+    if (e) throw e;
+    const names = new Map((profiles ?? []).map((p) => [p.user_id as string, p.username as string]));
+    return {
+      arrivals: rows.map((r) => {
+        const gift = r.to_user === me;
+        return {
+          id: r.id,
+          kind: gift ? "gift" : "trade",
+          from: names.get(gift ? r.from_user : r.to_user) ?? "Un joueur",
+          cards: gift ? r.give : r.want,
+          at: r.resolved_at ?? r.created_at,
+        };
+      }),
+    };
+  }
+  // la collection change beaucoup en ce moment : on réessaiera à la prochaine vérification
+  return { arrivals: [] };
 }
 
 /** Les offres restées sans réponse trop longtemps passent en « expirée ». */

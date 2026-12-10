@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminClient, userFromRequest } from "@/lib/server/cardsServer";
-import { TradeError, arrivalsSince, listTrades, playerCards, runTrade, searchPlayers } from "@/lib/server/tradesServer";
+import { TradeError, claimArrivals, listTrades, playerCards, runTrade, searchPlayers } from "@/lib/server/tradesServer";
 import { USERNAME, parseTradeAction } from "@/lib/trades";
 
 export const dynamic = "force-dynamic";
@@ -28,15 +28,9 @@ async function handle(req: Request, run: (sb: NonNullable<ReturnType<typeof admi
  * GET /api/echanges : tes offres reçues, envoyées et terminées.
  * GET /api/echanges?joueur=Nom : les doublons que ce joueur peut échanger.
  * GET /api/echanges?chercher=al : les joueurs dont le nom contient ces lettres (suggestions sous le champ).
- * GET /api/echanges?recus=<date ISO> : les cartes reçues d'autres joueurs depuis cette date (animation d'arrivée).
  */
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
-  const since = params.get("recus");
-  if (since !== null) {
-    if (Number.isNaN(Date.parse(since))) return fail("Date invalide.", 400);
-    return handle(req, (sb, me) => arrivalsSince(sb, me, since));
-  }
   const search = params.get("chercher");
   if (search !== null) {
     if (!/^[\p{L}\p{N}_.-]{1,20}$/u.test(search.trim())) return NextResponse.json({ players: [] });
@@ -47,9 +41,12 @@ export async function GET(req: Request) {
   return handle(req, (sb, me) => (name !== null ? playerCards(sb, me, name) : listTrades(sb, me)));
 }
 
-/** POST /api/echanges : proposer, accepter, refuser ou annuler un échange. */
+/** POST /api/echanges : proposer, accepter, refuser ou annuler un échange, offrir une carte, ou les cartes reçues à montrer. */
 export async function POST(req: Request) {
-  const action = parseTradeAction(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  // { type: "recus" } : les cartes reçues d'autres joueurs pas encore montrées (animation d'arrivée), marquées comme vues
+  if (body?.type === "recus") return handle(req, (sb, me) => claimArrivals(sb, me));
+  const action = parseTradeAction(body);
   if (!action) return fail("Demande invalide.", 400);
   return handle(req, async (sb, me) => ({ ...(await runTrade(sb, me, action)), ...(await listTrades(sb, me)) }));
 }
