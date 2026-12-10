@@ -45,6 +45,7 @@ export async function POST(req: Request) {
       let collection = withLegacyBonus(row.collection, ratings.total);
       // un jeu qui a changé de numéro de carte (popularité RAWG/IGDB) est rangé sous son numéro actuel, pour ne plus
       // l'annoncer « Nouvelle » ni l'avoir en double ; pas pendant un choix de doublons, qui cite les anciens numéros
+      const before = collection;
       if (!("picks" in action && action.picks)) collection = unifyWithPool(collection, pool);
       let result: CardActionResult | null;
 
@@ -63,6 +64,10 @@ export async function POST(req: Request) {
           drawn = cards;
         }
         result = addPack(collection, drawn);
+      } else if (action.type === "tidy") {
+        // rien d'autre à faire : l'album vient d'être rangé juste au-dessus
+        if (collection === before) return NextResponse.json({ collection });
+        result = { collection };
       } else if (action.type === "buyBooster") {
         result = applyBuyBooster(collection);
         if (!result) return fail("Pas assez de pièces pour acheter un booster.", 409);

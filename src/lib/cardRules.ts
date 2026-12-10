@@ -21,11 +21,13 @@ export type CardAction =
   | { type: "upgrade"; id: number }
   | { type: "claimQuest"; id: QuestId; period: Period }
   | { type: "advent"; day: number }
-  | { type: "claimChallenge"; id: ChallengeId };
+  | { type: "claimChallenge"; id: ChallengeId }
+  /** range l'album : un même jeu sous plusieurs numéros de carte est réuni (voir sameGame.ts) */
+  | { type: "tidy" };
 
 export type WorkshopAction = Exclude<
   CardAction,
-  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" }
+  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" } | { type: "tidy" }
 >;
 
 /** Résultat renvoyé au navigateur après une action. */
@@ -68,6 +70,8 @@ export function parseAction(raw: unknown): CardAction | null {
       return { type: "booster" };
     case "buyBooster":
       return { type: "buyBooster" };
+    case "tidy":
+      return { type: "tidy" };
     case "advent":
       return isId(a.day) && a.day >= 1 && a.day <= ADVENT_DAYS ? { type: "advent", day: a.day } : null;
     case "recycleAll":

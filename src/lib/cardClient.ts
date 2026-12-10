@@ -8,6 +8,7 @@
 import type { Card } from "./cards";
 import { applyAdvent, applyBuyBooster, applyChallenge, applyWorkshop, type CardAction } from "./cardRules";
 import { withLegacyBonus } from "./quests";
+import { unifyWithPool } from "./sameGame";
 import { cloudEnabled, serverCardAction, type ServerCardResult } from "./cloud";
 import { celebrate, gainBetween } from "./rewardFx";
 import { claimLocalQuest, openLocalBooster, read, updateCollection } from "./store";
@@ -59,5 +60,6 @@ async function act(action: CardAction, pool: Card[]): Promise<ServerCardResult> 
     });
     return res ?? { error };
   }
+  if (action.type === "tidy") return updateCollection((c) => ({ collection: unifyWithPool(c, pool) })) ?? { error: "Action impossible." };
   return updateCollection((c) => applyWorkshop(c, action, pool)) ?? { error: "Action impossible." };
 }
