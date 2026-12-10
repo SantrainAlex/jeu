@@ -163,4 +163,22 @@ describe("POST /api/cartes/action", () => {
       vi.useRealTimers();
     }
   });
+
+  it("range l'album : un jeu sous un ancien numéro rejoint son numéro actuel", async () => {
+    const old: Card = { id: -99, name: "Jeu 2", image: null, released: null, rarity: "rare" };
+    const jeu2: Card = { id: 2, name: "Jeu 2", image: null, released: null, rarity: "commune" };
+    db.row = {
+      collection: { ...EMPTY_COLLECTION, cards: { "-99": { card: old, count: 2, firstAt: "a" }, "2": { card: jeu2, count: 1, firstAt: "b" } } },
+      version: 0,
+    };
+    const res = await call({ type: "tidy" });
+    expect(res.status).toBe(200);
+    const saved = db.row.collection as Collection;
+    expect(Object.keys(saved.cards)).toEqual(["2"]);
+    expect(saved.cards["2"].count).toBe(3);
+    // rien à ranger : rien n'est réécrit
+    const version = db.row.version;
+    expect((await call({ type: "tidy" })).status).toBe(200);
+    expect(db.row.version).toBe(version);
+  });
 });

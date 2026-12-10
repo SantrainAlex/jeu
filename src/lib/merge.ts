@@ -22,14 +22,20 @@ export function normalizeTitle(title: string): string {
     .trim();
 }
 
+/** Écart d'années de sortie toléré pour reconnaître le même jeu dans deux bases. */
+export const SAME_GAME_YEARS = 2;
+
 const year = (g: Game) => (g.released ? Number(g.released.slice(0, 4)) : null);
 
-/** Deux fiches décrivent le même jeu : même titre normalisé et année de sortie proche (±1 an, ou inconnue). */
+/**
+ * Deux fiches décrivent le même jeu : même titre normalisé et année de sortie proche (±2 ans, ou inconnue).
+ * ±2 ans car les bases ne datent pas toutes pareil un jeu sorti d'abord en accès anticipé (ex. Ark : 2015 ou 2017).
+ */
 export function isSameGame(a: Game, b: Game): boolean {
   if (normalizeTitle(a.name) !== normalizeTitle(b.name)) return false;
   const ya = year(a);
   const yb = year(b);
-  return ya === null || yb === null || Math.abs(ya - yb) <= 1;
+  return ya === null || yb === null || Math.abs(ya - yb) <= SAME_GAME_YEARS;
 }
 
 function combine(a: Game, b: Game): Game {

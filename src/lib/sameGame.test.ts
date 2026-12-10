@@ -17,6 +17,8 @@ describe("même jeu sous deux numéros de carte", () => {
   it("reconnaît le même jeu par son titre et son année", () => {
     expect(sameCardGame(zeldaRawg, zeldaIgdb)).toBe(true);
     expect(sameCardGame(zeldaRawg, { ...zeldaIgdb, released: "2023-05-12" })).toBe(false);
+    // accès anticipé puis sortie finale : les bases ne donnent pas la même année (Ark : 2015 / 2017)
+    expect(sameCardGame({ name: "ARK: Survival Evolved", released: "2015-06-02" }, { name: "Ark: Survival Evolved", released: "2017-08-29" })).toBe(true);
     expect(sameCardGame(zeldaRawg, other)).toBe(false);
     const cards = withCards({ [zeldaRawg.id]: { card: zeldaRawg, count: 3, firstAt: "x" } }).cards;
     expect(findOwnedKey(cards, zeldaIgdb)).toBe(String(zeldaRawg.id));
@@ -32,6 +34,12 @@ describe("même jeu sous deux numéros de carte", () => {
     const u = unifyWithPool(c, [zeldaIgdb, other]);
     expect(Object.keys(u.cards).sort()).toEqual([String(zeldaIgdb.id), String(other.id)].sort());
     expect(u.cards[zeldaIgdb.id]).toEqual({ card: zeldaIgdb, count: 4, used: 1, firstAt: "2026-11-01", finish: "argent" });
+    // même jeu deux fois dans l'album, absent des boosters : réuni sous un seul numéro
+    const twice = withCards({
+      "1": { card: { ...other, id: 1, name: "Alan Wake's American Nightmare", released: "2012-02-22" }, count: 3, firstAt: "a" },
+      "-2": { card: { ...other, id: -2, name: "Alan Wake's American Nightmare", released: "2012-02-22" }, count: 1, firstAt: "b" },
+    });
+    expect(Object.values(unifyWithPool(twice, [other]).cards).map((o) => o.count)).toEqual([4]);
     // rien à changer : même objet
     expect(unifyWithPool(u, [zeldaIgdb, other])).toBe(u);
   });

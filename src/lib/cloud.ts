@@ -62,6 +62,17 @@ async function pull(userId: string): Promise<Data | null> {
   return data ? normalize(data.data) : null;
 }
 
+let tidyAsked = false;
+/**
+ * Une fois par visite, on demande au serveur de ranger l'album : un jeu qui a changé de numéro de carte (popularité
+ * RAWG/IGDB) passe sous son numéro actuel, et ses exemplaires séparés sont réunis. Rien n'est écrit s'il n'y a rien à ranger.
+ */
+function tidyOnce(cards: Collection) {
+  if (tidyAsked || !Object.keys(cards.cards).length) return;
+  tidyAsked = true;
+  void serverCardAction({ type: "tidy" });
+}
+
 /** La collection de cartes du compte (lecture seule : seul le serveur du site peut la modifier). */
 async function pullCards(userId: string): Promise<Collection> {
   const { data, error } = await supabase()!.from("user_cards").select("collection").eq("user_id", userId).maybeSingle();
@@ -108,6 +119,7 @@ async function syncOnSignIn(userId: string) {
     const local = read();
     const merged = { ...(cloud ? mergeData(local, cloud) : local), collection: cards };
     replaceAll(merged);
+    tidyOnce(cards);
     if (!cloud || !isEmpty(local)) await push(userId, merged);
     else setState({ sync: "saved" });
   } catch (e) {
@@ -350,5 +362,10 @@ export async function tradesRequest<T>(query = "", action?: unknown): Promise<T 
 /** Recharge ta collection depuis le compte (un autre joueur a pu accepter un de tes échanges). */
 export async function refreshCards(): Promise<void> {
   if (!state.userId) return;
-  await pullCards(state.userId).then(setCollection).catch(() => {});
+  await pullCards(state.userId)
+    .then((c) => {
+      setCollection(c);
+      tidyOnce(c);
+    })
+    .catch(() => {});
 }

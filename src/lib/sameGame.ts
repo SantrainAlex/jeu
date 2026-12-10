@@ -1,6 +1,6 @@
 import type { Card } from "./cards";
 import type { Collection, Finish, OwnedCard } from "./data";
-import { normalizeTitle } from "./merge";
+import { SAME_GAME_YEARS, normalizeTitle } from "./merge";
 
 /**
  * Un même jeu peut changer d'identifiant de carte : il porte l'identifiant RAWG (positif) quand il est dans
@@ -11,12 +11,12 @@ import { normalizeTitle } from "./merge";
 
 const year = (c: Pick<Card, "released">) => (c.released ? Number(c.released.slice(0, 4)) : null);
 
-/** Deux cartes du même jeu : même titre normalisé et année de sortie proche (±1 an, ou inconnue). */
+/** Deux cartes du même jeu : même titre normalisé et année de sortie proche (±2 ans, ou inconnue). */
 export function sameCardGame(a: Pick<Card, "name" | "released">, b: Pick<Card, "name" | "released">): boolean {
   if (normalizeTitle(a.name) !== normalizeTitle(b.name)) return false;
   const ya = year(a);
   const yb = year(b);
-  return ya === null || yb === null || Math.abs(ya - yb) <= 1;
+  return ya === null || yb === null || Math.abs(ya - yb) <= SAME_GAME_YEARS;
 }
 
 /** La clé de l'album où se trouve ce jeu (même numéro, sinon même jeu sous un autre numéro), ou undefined. */
@@ -49,28 +49,28 @@ function mergeOwned(a: OwnedCard, b: OwnedCard, card: Card): OwnedCard {
 }
 
 /**
- * Range sous le numéro actuel des boosters chaque carte de l'album dont le jeu a changé de numéro.
- * Si l'album contenait le même jeu en deux exemplaires séparés, ils sont réunis (exemplaires additionnés).
- * Renvoie la collection telle quelle si rien ne change.
+ * Range sous un seul numéro chaque jeu de l'album : celui des boosters actuels si le jeu y est, sinon le premier
+ * trouvé dans l'album. Si l'album contenait le même jeu en plusieurs exemplaires séparés, ils sont réunis
+ * (exemplaires additionnés). Renvoie la collection telle quelle si rien ne change.
  */
 export function unifyWithPool(c: Collection, pool: Card[]): Collection {
-  const poolIds = new Set(pool.map((p) => String(p.id)));
   const byTitle = new Map<string, Card[]>();
   for (const p of pool) {
     const key = normalizeTitle(p.name);
     byTitle.set(key, [...(byTitle.get(key) ?? []), p]);
   }
+  const poolIds = new Set(pool.map((p) => String(p.id)));
 
-  let cards: Collection["cards"] | null = null;
-  for (const [key, o] of Object.entries(c.cards)) {
-    if (poolIds.has(key)) continue;
-    const match = byTitle.get(normalizeTitle(o.card.name))?.find((p) => sameCardGame(p, o.card));
-    if (!match) continue;
-    cards ??= { ...c.cards };
-    const target = String(match.id);
+  // d'abord les cartes déjà sous un numéro des boosters : ce sont elles qui gardent leur place
+  const entries = Object.entries(c.cards).sort(([a], [b]) => Number(poolIds.has(b)) - Number(poolIds.has(a)));
+  const cards: Collection["cards"] = {};
+  let changed = false;
+  for (const [key, o] of entries) {
+    const match = poolIds.has(key) ? undefined : byTitle.get(normalizeTitle(o.card.name))?.find((p) => sameCardGame(p, o.card));
+    const target = match ? String(match.id) : (findOwnedKey(cards, o.card) ?? key);
     const there = cards[target];
-    cards[target] = there ? mergeOwned(there, o, there.card) : { ...o, card: match };
-    delete cards[key];
+    if (target !== key) changed = true;
+    cards[target] = there ? mergeOwned(there, o, there.card) : match ? { ...o, card: match } : o;
   }
-  return cards ? { ...c, cards } : c;
+  return changed ? { ...c, cards } : c;
 }
