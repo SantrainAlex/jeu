@@ -163,10 +163,13 @@ export function applyAdvent(c: Collection, day: number, pool: Card[], now = Date
   return "error" in r ? r : { collection: r.collection, advent: r.opened, card: r.opened.card };
 }
 
-/** Achète un booster avec ses pièces (il rejoint les boosters à ouvrir). Renvoie null s'il manque des pièces. */
-export function applyBuyBooster(c: Collection): CardActionResult | null {
+/**
+ * Achète un booster avec ses pièces (il rejoint les boosters à ouvrir). Renvoie null s'il manque des pièces.
+ * L'achat se fait aussi depuis l'atelier : il compte comme une action pour la quête « Fais une action à l'atelier ».
+ */
+export function applyBuyBooster(c: Collection, now = Date.now()): CardActionResult | null {
   const next = buyBooster(c);
-  return next && { collection: next };
+  return next && { collection: recordWorkshop(next, 0, now) };
 }
 
 /**

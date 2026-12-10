@@ -67,6 +67,17 @@ export default function CardsPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [opened, setOpened] = useState(1);
 
+  // une ouverture pas encore retournée (page rechargée, onglet fermé, erreur en route…) : on la remet à l'écran
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const saved = readPendingPulls();
+    if (!saved) return;
+    setPulled(saved.cards);
+    setOpened(saved.packs);
+    setRevealed(new Set());
+    setRestored(true);
+  }, []);
+
   useEffect(() => {
     fetch("/api/cartes")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
@@ -107,6 +118,7 @@ export default function CardsPage() {
   const open = async (count = 1) => {
     if (!pool || busy) return;
     setActionError(null);
+    setRestored(false);
     setBusy(true);
     const all: PulledCard[] = [];
     let done = 0;
@@ -115,13 +127,15 @@ export default function CardsPage() {
       // avec les comptes, c'est le serveur qui vérifie la réserve et tire les cartes
       const res = await runCardAction({ type: "booster" }, pool.cards);
       if ("error" in res) {
-        // on garde les boosters déjà ouverts ; on ne prévient que si rien n'a pu être ouvert
-        if (done === 0) setActionError(res.error);
+        // on garde les boosters déjà ouverts et on dit où on s'est arrêté
+        setActionError(done === 0 ? res.error : `${done} booster${done > 1 ? "s" : ""} ouvert${done > 1 ? "s" : ""} sur ${count}. ${res.error}`);
         break;
       }
       if ("pulled" in res && res.pulled) {
         all.push(...res.pulled);
         done++;
+        // gardé dans ce navigateur au fur et à mesure : rien n'est perdu si la page est rechargée en route
+        savePendingPulls(all, done);
       }
       if ("vitrailsLeft" in res && typeof res.vitrailsLeft === "number") setOnlineLeft(res.vitrailsLeft);
     }
@@ -214,6 +228,10 @@ export default function CardsPage() {
   };
 
   const allRevealed = pulled !== null && revealed.size >= pulled.length;
+  // tout est retourné : plus besoin de garder l'ouverture de côté
+  useEffect(() => {
+    if (allRevealed) savePendingPulls([], 0);
+  }, [allRevealed]);
 
   return (
     <>
@@ -255,6 +273,9 @@ export default function CardsPage() {
           </div>
         ) : pulled ? (
           <>
+            {restored && !allRevealed && (
+              <p className="notice">Ton ouverture n&apos;était pas finie : voici les cartes qu&apos;il te restait à retourner.</p>
+            )}
             <div className="pack-cards">
               {pulled.map((c, i) => (
                 <TradingCard
@@ -400,6 +421,28 @@ export default function CardsPage() {
       </section>
     </>
   );
+}
+
+const PENDING_KEY = "raidly-ouverture";
+
+/** Cartes d'une ouverture pas encore toutes retournées (gardées dans ce navigateur). */
+function readPendingPulls(): { cards: PulledCard[]; packs: number } | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
+    if (!raw || !Array.isArray(raw.cards) || raw.cards.length === 0) return null;
+    return { cards: raw.cards as PulledCard[], packs: Number(raw.packs) || 1 };
+  } catch {
+    return null;
+  }
+}
+
+function savePendingPulls(cards: PulledCard[], packs: number) {
+  try {
+    if (cards.length === 0) localStorage.removeItem(PENDING_KEY);
+    else localStorage.setItem(PENDING_KEY, JSON.stringify({ cards, packs }));
+  } catch {
+    /* navigation privée : tant pis, l'ouverture ne sera pas gardée */
+  }
 }
 
 function PackSummary({ cards, packs }: { cards: PulledCard[]; packs: number }) {

@@ -12,21 +12,20 @@ import { cloudEnabled, serverCardAction, type ServerCardResult } from "./cloud";
 import { celebrate, gainBetween } from "./rewardFx";
 import { claimLocalQuest, openLocalBooster, read, updateCollection } from "./store";
 
-let busy = false;
+// les actions partent l'une après l'autre, dans l'ordre des clics : une quête validée pendant l'ouverture de
+// plusieurs boosters attend son tour au lieu de couper l'ouverture (et le serveur revérifie tout de toute façon)
+let queue: Promise<unknown> = Promise.resolve();
 
-export async function runCardAction(action: CardAction, pool: Card[]): Promise<ServerCardResult> {
-  // une seule action à la fois depuis cette page (double clic…) ; le serveur bloque de toute façon les doublons
-  if (busy) return { error: "Une action est déjà en cours." };
-  busy = true;
-  const before = read();
-  try {
+export function runCardAction(action: CardAction, pool: Card[]): Promise<ServerCardResult> {
+  const run = queue.then(async () => {
+    const before = read();
     const res = await act(action, pool);
     // pièces ou boosters gagnés (quête, calendrier, atelier, achat…) : petite animation, purement visuelle
     if (!("error" in res) && res.collection) celebrate(gainBetween(before.collection, res.collection, Object.keys(before.ratings).length));
     return res;
-  } finally {
-    busy = false;
-  }
+  });
+  queue = run.catch(() => {});
+  return run.catch((): ServerCardResult => ({ error: "Action impossible pour le moment, réessaie." }));
 }
 
 async function act(action: CardAction, pool: Card[]): Promise<ServerCardResult> {

@@ -180,6 +180,8 @@ export async function serverCardAction(action: CardAction): Promise<ServerCardRe
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify(action),
+      // les actions passent l'une après l'autre : une demande bloquée ne doit pas bloquer toutes les suivantes
+      signal: AbortSignal.timeout(30_000),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -187,9 +189,16 @@ export async function serverCardAction(action: CardAction): Promise<ServerCardRe
       if (state.userId) pullCards(state.userId).then(setCollection).catch(() => {});
       return { error: body.error ?? "Action impossible pour le moment." };
     }
+    if (!body.collection) {
+      // réponse coupée en route : le serveur a peut-être tout enregistré, on relit le compte
+      if (state.userId) pullCards(state.userId).then(setCollection).catch(() => {});
+      return { error: "La réponse du serveur est arrivée incomplète, réessaie." };
+    }
     setCollection(body.collection);
     return body;
   } catch {
+    // la demande a peut-être abouti quand même (connexion coupée pendant la réponse) : on relit le compte
+    if (state.userId) pullCards(state.userId).then(setCollection).catch(() => {});
     return { error: "Impossible de joindre le serveur, vérifie ta connexion internet." };
   }
 }
