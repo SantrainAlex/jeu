@@ -11,6 +11,15 @@ import { coins, copies } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { albumGroup, albumStats } from "@/lib/album";
 
+/** « Pokémon : Légendes » → « pokemon legendes » (sans accents ni ponctuation) */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 type Sort = "rarete" | "doublons" | "nom" | "recent";
 const SORTS: { id: Sort; label: string }[] = [
   { id: "rarete", label: "Rareté" },
@@ -25,6 +34,8 @@ export default function AlbumPage() {
   const [filter, setFilter] = useState<Rarity | "ancienne" | "tout">("tout");
   const [onlyDups, setOnlyDups] = useState(false);
   const [sort, setSort] = useState<Sort>("rarete");
+  const [query, setQuery] = useState("");
+  const q = fold(query);
   const viewer = useCardViewer();
 
   useEffect(() => {
@@ -50,7 +61,12 @@ export default function AlbumPage() {
     order.indexOf(a.card.rarity) - order.indexOf(b.card.rarity);
   const dupCount = stats.duplicates;
   const shown = owned
-    .filter((o) => (filter === "tout" || albumGroup(o.card, poolById) === filter) && (!onlyDups || copies(o) > 1))
+    .filter(
+      (o) =>
+        (filter === "tout" || albumGroup(o.card, poolById) === filter) &&
+        (!onlyDups || copies(o) > 1) &&
+        (!q || fold(o.card.name).includes(q)),
+    )
     .sort(
       (a, b) =>
         (sort === "doublons"
@@ -89,6 +105,15 @@ export default function AlbumPage() {
         <span className="mono">{coins(collection)}</span> pièce{coins(collection) > 1 ? "s" : ""} ·{" "}
         <Link href="/cartes/atelier">Aller à l&apos;atelier</Link>
       </p>
+
+      <input
+        className="search-input album-search"
+        type="search"
+        placeholder="Rechercher une carte par nom…"
+        aria-label="Rechercher une carte dans mon album"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
 
       <div className="sorts">
         <button type="button" className={filter === "tout" ? "chip active" : "chip"} onClick={() => setFilter("tout")}>
@@ -140,7 +165,7 @@ export default function AlbumPage() {
         </label>
       </div>
 
-      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && (
+      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && !q && (
         <>
           <h2>Vitraux numérotés</h2>
           <div className="card-grid">
@@ -161,12 +186,18 @@ export default function AlbumPage() {
         <p className="muted">
           {owned.length === 0
             ? "Ton album est vide pour l'instant. "
-            : onlyDups
-              ? "Aucun doublon ici pour l'instant. "
-              : filter === "ancienne"
-                ? "Aucune ancienne carte. "
-                : "Aucune carte de cette rareté pour l'instant. "}
-          <Link href="/cartes">Ouvre un booster</Link> !
+            : q
+              ? `Aucune carte ne correspond à « ${query.trim()} » avec ces filtres.`
+              : onlyDups
+                ? "Aucun doublon ici pour l'instant. "
+                : filter === "ancienne"
+                  ? "Aucune ancienne carte. "
+                  : "Aucune carte de cette rareté pour l'instant. "}
+          {!q && (
+            <>
+              <Link href="/cartes">Ouvre un booster</Link> !
+            </>
+          )}
         </p>
       ) : (
         <div className="card-grid">
