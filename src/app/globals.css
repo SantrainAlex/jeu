@@ -1196,6 +1196,13 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .rank-table .pos { width: 3.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rank-table td.name { overflow-wrap: anywhere; }
 .rank-table tr.me td { background: var(--raid-soft); }
+.rank-table .actions { width: 1%; text-align: right; padding-left: 0.4rem; padding-right: 0.4rem; }
+.rank-actions { display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: nowrap; }
+@media (max-width: 560px) {
+  .rank-table th, .rank-table td { padding-left: 0.6rem; padding-right: 0.6rem; }
+  .rank-actions { flex-direction: column; align-items: stretch; gap: 0.3rem; }
+  .rank-actions .rank-trade { text-align: center; }
+}
 .podium { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 0.3em; border-radius: var(--radius-xs); font-family: var(--font-mono), monospace; font-weight: 700; color: var(--on-metal); }
 .podium-1 { background: var(--metal-or-hi); }
 .podium-2 { background: var(--metal-argent-hi); }
@@ -1230,7 +1237,7 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 
 /* ---------- Échanges entre joueurs ---------- */
 .notice.ok { border-color: var(--primary-line); background: var(--primary-soft); color: var(--text); }
-.rank-trade { margin-left: 0.6rem; font-size: 0.75rem; padding: 0.1rem 0.55rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
+.rank-trade { font-size: 0.75rem; padding: 0.1rem 0.55rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
 .rank-trade:hover { color: var(--text); border-color: var(--primary-line); }
 .trade-search { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .player-search { position: relative; flex: 1 1 14rem; min-width: 0; }
@@ -1264,7 +1271,6 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .badge-dup { margin-left: 0.4rem; font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); white-space: nowrap; }
 .trade-item-name .badge-dup { align-self: flex-start; margin: 0.2rem 0 0; }
 /* Cadeaux */
-.rank-gift { margin-left: 0.35rem; }
 .gift-quota { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 0.75rem 0; }
 .gift-quota li { font-size: 0.8rem; padding: 0.25rem 0.7rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text-dim); }
 .gift-quota li strong { color: var(--text); margin-left: 0.25rem; }

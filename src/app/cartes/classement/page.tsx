@@ -70,6 +70,7 @@ export default function LeaderboardPage() {
                 <tr>
                   <th>#</th>
                   <th>Joueur</th>
+                  <th className="actions" aria-label="Actions"></th>
                   <th className="num">Points</th>
                 </tr>
               </thead>
@@ -77,17 +78,17 @@ export default function LeaderboardPage() {
                 {rows.map((r) => (
                   <tr key={r.username} className={me?.username === r.username ? "me" : undefined}>
                     <td className="pos">{medal(r.rank)}</td>
-                    <td className="name">
-                      {r.username}
+                    <td className="name">{r.username}</td>
+                    <td className="actions">
                       {cloud.status === "signedIn" && r.username && me?.username !== r.username && (
-                        <Link className="rank-trade" href={`/cartes/echanges?avec=${encodeURIComponent(r.username)}`}>
-                          Échanger
-                        </Link>
-                      )}
-                      {cloud.status === "signedIn" && r.username && me?.username !== r.username && (
-                        <Link className="rank-trade rank-gift" href={`/cartes/echanges?offrir=${encodeURIComponent(r.username)}`}>
-                          <Icon name="gift" size={13} /> Offrir
-                        </Link>
+                        <div className="rank-actions">
+                          <Link className="rank-trade" href={`/cartes/echanges?avec=${encodeURIComponent(r.username)}`}>
+                            Échanger
+                          </Link>
+                          <Link className="rank-trade rank-gift" href={`/cartes/echanges?offrir=${encodeURIComponent(r.username)}`}>
+                            <Icon name="gift" size={13} /> Offrir
+                          </Link>
+                        </div>
                       )}
                     </td>
                     <td className="num">{fmt(r.score)}</td>
