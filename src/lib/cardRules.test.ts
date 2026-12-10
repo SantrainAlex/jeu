@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MAX_STOCK, type Card } from "./cards";
-import { addPack, applyWorkshop, parseAction } from "./cardRules";
+import { addPack, applyBuyBooster, applyWorkshop, parseAction } from "./cardRules";
+import { questState } from "./quests";
+import { BOOSTER_PRICE } from "./workshop";
 import { EMPTY_COLLECTION, type Collection } from "./data";
 
 const card = (id: number, rarity: Card["rarity"] = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, released: null, rarity });
@@ -58,5 +60,15 @@ describe("applyWorkshop", () => {
     const c = { ...EMPTY_COLLECTION, cards: { 1: { card: card(1), count: 1, firstAt: "x" } } };
     expect(applyWorkshop(c, { type: "recycleAll", keep: 1 }, [])).toBeNull();
     expect(applyWorkshop(c, { type: "recycleOne", id: 1 }, [])).toBeNull();
+  });
+});
+
+describe("applyBuyBooster", () => {
+  it("compte comme une action à l'atelier pour les quêtes", () => {
+    const now = Date.UTC(2026, 11, 10, 10);
+    const r = applyBuyBooster({ ...EMPTY_COLLECTION, coinsEarned: BOOSTER_PRICE }, now)!;
+    expect(r.collection.extraPacks).toBe(1);
+    expect(questState(r.collection, "day", now).counts.workshop).toBe(1);
+    expect(questState(r.collection, "week", now).counts.workshop).toBe(1);
   });
 });
