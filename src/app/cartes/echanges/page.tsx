@@ -6,7 +6,9 @@ import { CardTabs } from "@/components/CardTabs";
 import { Icon } from "@/components/Icon";
 import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
+import { GIFTS_SEEN_KEY } from "@/lib/news";
 import { useStore } from "@/lib/store";
+import { refreshNews } from "@/lib/useCardNews";
 import { GIFT_BLOCKED_TEXT, GIFT_LIMITS, TRADE_LIMITS, USERNAME, giftBlocked, isGift, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
 
 type Picked = Record<number, number>;
@@ -61,6 +63,8 @@ export default function TradesPage() {
         localStorage.setItem(GIFTS_SEEN_KEY, fresh[0].createdAt);
       }
     }
+    // la pastille de l'onglet Échanges suit : cadeaux vus, offres traitées
+    refreshNews();
     // un autre joueur a peut-être accepté une de tes offres pendant ton absence
     refreshCards();
   }, []);
@@ -159,6 +163,7 @@ export default function TradesPage() {
     }
     setList(res);
     setMessage({ text: res.message, ok: true });
+    refreshNews();
     after?.();
   };
 
@@ -493,8 +498,6 @@ export default function TradesPage() {
     </>
   );
 }
-
-const GIFTS_SEEN_KEY = "raidly-cadeaux-vus";
 
 /**
  * isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »).
