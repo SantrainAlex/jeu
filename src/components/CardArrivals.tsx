@@ -14,14 +14,12 @@ const CHECK_MS = 60_000;
 /** Temps pendant lequel la carte reste à l'écran si on ne touche à rien. */
 const STAY_MS = 6500;
 
-const seenKey = (userId: string) => `raidly-cartes-recues:${userId}`;
-
 type Show = Arrival & { index: number };
 
 /**
  * Sur toutes les pages : quand un autre joueur t'offre une carte, ou accepte ton offre d'échange, la carte tombe du haut
  * de l'écran en tournant, se retourne avec une petite fanfare, puis file se ranger dans l'onglet « Cartes ».
- * Une seule fois par carte reçue (on retient la date de la dernière vue dans ce navigateur).
+ * Une seule fois par carte reçue : le serveur retient la dernière carte montrée.
  */
 export function CardArrivals() {
   const cloud = useCloud();
@@ -34,18 +32,11 @@ export function CardArrivals() {
   const check = useCallback(async () => {
     const userId = cloud.userId;
     if (!userId || busy.current) return;
-    const key = seenKey(userId);
-    const since = localStorage.getItem(key);
-    if (!since) {
-      // première visite depuis l'arrivée de cette animation : on ne rejoue pas les vieux cadeaux
-      localStorage.setItem(key, new Date().toISOString());
-      return;
-    }
     busy.current = true;
-    const res = await tradesRequest<{ arrivals: Arrival[]; now: string }>(`?recus=${encodeURIComponent(since)}`);
+    // le serveur ne renvoie chaque carte qu'une seule fois (il retient la dernière montrée, pour tous tes appareils)
+    const res = await tradesRequest<{ arrivals: Arrival[] }>("", { type: "recus" });
     busy.current = false;
     if ("error" in res || !res.arrivals.length) return;
-    localStorage.setItem(key, res.arrivals[res.arrivals.length - 1].at);
     // une carte à la fois, même si l'offre en contenait plusieurs ; pour un échange, « nouvelle » se lit dans l'album
     // tel qu'il est dans ce navigateur, avant de le recharger
     const album = read().collection.cards;
