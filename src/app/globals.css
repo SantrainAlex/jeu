@@ -1516,3 +1516,20 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 @media (prefers-reduced-motion: reduce) {
   .arrival-card.falling, .arrival-rays, .arrival-box, .arrival-backdrop, .arrival-bump { animation: none !important; }
 }
+
+/* Pastilles de nouveautés (« 2 », « 9+ ») : onglets de la partie Cartes et « Cartes » dans le menu */
+.news-badge {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: var(--radius-pill); background: var(--live); color: var(--on-live);
+  font-size: 0.72rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--bg); animation: news-pop 0.35s var(--ease);
+}
+.tab .news-badge { margin-left: 2px; }
+.top-nav a .news-badge { margin-left: -2px; }
+/* téléphone : en haut à droite de l'icône */
+.tab-bar a .news-badge {
+  position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; font-size: 0.68rem;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@keyframes news-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .news-badge { animation: none; } }

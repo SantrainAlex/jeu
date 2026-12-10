@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
 import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
+import type { TradeNews } from "../news";
 import { loadCards, saveCards } from "./cardsServer";
 
 export class TradeError extends Error {
@@ -222,6 +223,38 @@ export async function playerCards(sb: SupabaseClient, me: string, name: string) 
     .map((c) => c.id)
     .filter((id) => !collection.cards[id]);
   return { username: p.username, cards: tradableCards(collection), newForThem };
+}
+
+/**
+ * Pour les pastilles de nouveautés : combien d'offres reçues attendent ta réponse, et quand les cadeaux des 30 derniers
+ * jours sont arrivés (le navigateur sait lesquels tu as déjà vus). Deux petites requêtes, sans les cartes ni les noms.
+ */
+export async function tradeNews(sb: SupabaseClient, me: string): Promise<TradeNews> {
+  const [offers, gifts] = await Promise.all([
+    sb
+      .from("card_trades")
+      .select("want")
+      .eq("status", "pending")
+      .eq("to_user", me)
+      // une offre trop vieille est expirée, même si personne ne l'a encore marquée comme telle
+      .gte("created_at", new Date(Date.now() - EXPIRE_MS).toISOString())
+      .limit(TRADE_LIMITS.openReceived + 5),
+    sb
+      .from("card_trades")
+      .select("want, created_at")
+      .eq("status", "accepted")
+      .eq("to_user", me)
+      .gte("created_at", new Date(Date.now() - 30 * DAY_MS).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(60),
+  ]);
+  if (offers.error) throw offers.error;
+  if (gifts.error) throw gifts.error;
+  return {
+    // un cadeau en cours d'envoi (quelques millisecondes) n'est pas une offre à laquelle répondre
+    offers: (offers.data as { want: unknown[] }[]).filter((r) => !isGift(r)).length,
+    gifts: (gifts.data as { want: unknown[]; created_at: string }[]).filter(isGift).slice(0, 20).map((r) => r.created_at),
+  };
 }
 
 /** Tes offres reçues et envoyées en attente, et les 10 dernières terminées. */
