@@ -10,7 +10,7 @@ import type { Rarity } from "./cards";
 import type { Collection } from "./data";
 import type { Reward } from "./quests";
 
-export type ChallengeId = "album" | "or" | "epique" | "legendaire" | "boosters" | "vitrail";
+export type ChallengeId = "album" | "argent" | "argent-epique" | "or" | "epique" | "legendaire" | "boosters" | "vitrail";
 
 type Tier = { goal: number; reward: Reward };
 type Challenge = {
@@ -24,6 +24,9 @@ type Challenge = {
 
 const t = (goal: number, packs: number, coins = 0): Tier => ({ goal, reward: coins ? { packs, coins } : { packs } });
 const atLeast = (min: Rarity[]) => (c: Collection) => Object.values(c.cards).filter((o) => min.includes(o.card.rarity)).length;
+/** cartes en Argent ou en Or (une carte Or est forcément passée par l'Argent, elle compte encore) */
+const silverOrBetter = (min?: Rarity[]) => (c: Collection) =>
+  Object.values(c.cards).filter((o) => (o.finish === "argent" || o.finish === "or") && (!min || min.includes(o.card.rarity))).length;
 
 export const CHALLENGES: Challenge[] = [
   {
@@ -32,6 +35,21 @@ export const CHALLENGES: Challenge[] = [
     label: (n) => `Collectionne ${n} cartes différentes`,
     measure: (c) => Object.keys(c.cards).length,
     tiers: [t(50, 1, 50), t(100, 2, 100), t(200, 3, 200), t(350, 4, 300), t(500, 5, 500), t(750, 6, 800), t(1000, 10, 2000)],
+  },
+  {
+    id: "argent",
+    icon: "sparkle",
+    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Argent (ou Or)` : "Passe une carte en finition Argent"),
+    measure: silverOrBetter(),
+    tiers: [t(1, 1, 50), t(3, 1, 100), t(5, 2, 150), t(10, 3, 300), t(25, 5, 600), t(50, 8, 1000)],
+  },
+  {
+    id: "argent-epique",
+    icon: "star",
+    label: (n) =>
+      n > 1 ? `Passe ${n} cartes Épiques ou mieux en finition Argent (ou Or)` : "Passe une carte Épique ou mieux en finition Argent",
+    measure: silverOrBetter(["epique", "legendaire", "mythique"]),
+    tiers: [t(1, 1, 100), t(3, 2, 200), t(5, 3, 400), t(10, 5, 800)],
   },
   {
     id: "or",
