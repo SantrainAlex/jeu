@@ -52,4 +52,22 @@ describe("défis", () => {
     expect(challengeBoard(c).find((x) => x.id === "vitrail")).toMatchObject({ finished: true, tier: 1, tiers: 1 });
     expect(claimChallenge(c, "vitrail")).toBeNull();
   });
+
+  it("défis Argent : une carte Or compte aussi, et l'Épique ne compte que les Épiques ou mieux", () => {
+    let c = withCards([owned(1, "commune", "argent"), owned(2, "epique", "or"), owned(3, "rare"), owned(4, "legendaire", "argent")]);
+    const board = challengeBoard(c);
+    expect(board.find((x) => x.id === "argent")).toMatchObject({ goal: 1, progress: 1, done: true });
+    expect(board.find((x) => x.id === "argent-epique")).toMatchObject({ goal: 1, done: true });
+    const r = claimChallenge(c, "argent")!;
+    expect(r.reward).toEqual({ packs: 1, coins: 50 });
+    c = r.collection;
+    // palier 2 : 3 cartes Argent ou Or (1, 2, 4) : c'est bon
+    expect(challengeBoard(c).find((x) => x.id === "argent")).toMatchObject({ goal: 3, progress: 3, done: true, tier: 2 });
+    c = claimChallenge(c, "argent")!.collection;
+    expect(challengeBoard(c).find((x) => x.id === "argent")).toMatchObject({ goal: 5, progress: 3, done: false });
+    expect(claimChallenge(c, "argent")).toBeNull();
+    // Épiques ou mieux en Argent/Or : 2 et 4 seulement
+    c = claimChallenge(c, "argent-epique")!.collection;
+    expect(challengeBoard(c).find((x) => x.id === "argent-epique")).toMatchObject({ goal: 3, progress: 2, done: false });
+  });
 });
