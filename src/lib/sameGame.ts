@@ -45,6 +45,8 @@ function mergeOwned(a: OwnedCard, b: OwnedCard, card: Card): OwnedCard {
     firstAt: a.firstAt <= b.firstAt ? a.firstAt : b.firstAt,
     ...(used ? { used } : {}),
     ...(finish ? { finish } : {}),
+    // un favori le reste quand on réunit deux exemplaires du même jeu
+    ...(a.favorite || b.favorite ? { favorite: true } : {}),
   };
 }
 

@@ -8,6 +8,7 @@ import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { GIFTS_SEEN_KEY } from "@/lib/news";
 import { useStore } from "@/lib/store";
+import { protectedDuplicates } from "@/lib/workshop";
 import { refreshNews } from "@/lib/useCardNews";
 import { GIFT_BLOCKED_TEXT, GIFT_LIMITS, TRADE_LIMITS, USERNAME, giftBlocked, isGift, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
 
@@ -143,6 +144,15 @@ export default function TradesPage() {
   }, [cloud.status, lookUp, lookUpGift]);
 
   const mine = useMemo(() => tradableCards(collection), [collection]);
+  // doublons des favoris protégés : pas proposables, on l'explique au joueur
+  const favKept = protectedDuplicates(collection);
+  const favNote = favKept > 0 && (
+    <p className="muted small">
+      <span className="fav-star-inline" aria-hidden="true">★</span> Les doublons de tes cartes favorites n&apos;apparaissent pas
+      ici : ils sont protégés. Pour pouvoir les échanger ou les offrir, coche « Autoriser l&apos;utilisation de mes favoris »
+      dans <Link href="/cartes/atelier#favoris">l&apos;atelier</Link>.
+    </p>
+  );
   const tradableCardsRef = useRef(mine);
   tradableCardsRef.current = mine;
 
@@ -319,6 +329,7 @@ export default function TradesPage() {
           Fais plaisir à un autre joueur : offre-lui 1 exemplaire d&apos;un de tes doublons, sans rien demander en retour. Ton dernier
           exemplaire reste toujours à toi.
         </p>
+        {favNote}
         <ul className="gift-quota" aria-label="Cadeaux déjà offerts">
           <li className={used.day >= GIFT_LIMITS.day ? "full" : undefined}>Aujourd&apos;hui <strong>{used.day} / {GIFT_LIMITS.day}</strong></li>
           <li className={used.week >= GIFT_LIMITS.week ? "full" : undefined}>Cette semaine <strong>{used.week} / {GIFT_LIMITS.week}</strong></li>
@@ -375,6 +386,7 @@ export default function TradesPage() {
       {/* ---------- Proposer ---------- */}
       <section className="panel" ref={proposeRef}>
         <h2>{counter ? `Refaire une offre à ${counter.other}` : "Proposer un échange"}</h2>
+        {favNote}
         {counter && (
           <p className="notice ok">
             On est parti de l&apos;offre de {counter.other}, côtés inversés : change les cartes comme tu veux. Quand tu envoies ta

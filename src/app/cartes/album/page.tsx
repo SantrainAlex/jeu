@@ -9,6 +9,7 @@ import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { runCardAction } from "@/lib/cardClient";
 import { albumGroup, albumStats } from "@/lib/album";
 
 /** « Pokémon : Légendes » → « pokemon legendes » (sans accents ni ponctuation) */
@@ -33,6 +34,10 @@ export default function AlbumPage() {
   const [pool, setPool] = useState<Card[] | null>(null);
   const [filter, setFilter] = useState<Rarity | "ancienne" | "tout">("tout");
   const [onlyDups, setOnlyDups] = useState(false);
+  const [onlyFavs, setOnlyFavs] = useState(false);
+  // étoile en cours d'envoi (une à la fois) et message d'erreur éventuel
+  const [favBusy, setFavBusy] = useState<number | null>(null);
+  const [favError, setFavError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("rarete");
   const [query, setQuery] = useState("");
   const q = fold(query);
@@ -61,11 +66,22 @@ export default function AlbumPage() {
   const byRarityOrder = (a: (typeof owned)[number], b: (typeof owned)[number]) =>
     order.indexOf(a.card.rarity) - order.indexOf(b.card.rarity);
   const dupCount = stats.duplicates;
+  const favCount = owned.filter((o) => o.favorite).length;
+  const favProtected = !collection.favoritesTradable;
+  const toggleFavorite = async (id: number, on: boolean) => {
+    if (favBusy !== null) return;
+    setFavBusy(id);
+    setFavError(null);
+    const res = await runCardAction({ type: "favorite", id, on }, pool ?? []);
+    setFavBusy(null);
+    if ("error" in res) setFavError(res.error);
+  };
   const shown = owned
     .filter(
       (o) =>
         (filter === "tout" || albumGroup(o.card, poolById) === filter) &&
         (!onlyDups || copies(o) > 1) &&
+        (!onlyFavs || o.favorite) &&
         (!q || fold(o.card.name).includes(q)),
     )
     .sort(
@@ -106,6 +122,20 @@ export default function AlbumPage() {
         <span className="mono">{coins(collection)}</span> pièce{coins(collection) > 1 ? "s" : ""} ·{" "}
         <Link href="/cartes/atelier">Aller à l&apos;atelier</Link>
       </p>
+
+      <p className="muted small fav-help">
+        <span className="fav-star-inline" aria-hidden="true">★</span> Touche l&apos;étoile d&apos;une carte pour la mettre en
+        favori.{" "}
+        {favProtected
+          ? "Tes favoris sont protégés : leurs doublons ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau."
+          : "Attention : tu as autorisé l'utilisation de tes favoris, leurs doublons peuvent partir comme les autres."}{" "}
+        <Link href="/cartes/atelier#favoris">Régler dans l&apos;atelier</Link>
+      </p>
+      {favError && (
+        <p className="notice" role="alert">
+          {favError}
+        </p>
+      )}
 
       <input
         className="search-input album-search"
@@ -154,6 +184,14 @@ export default function AlbumPage() {
         >
           Doublons seulement
         </button>
+        <button
+          type="button"
+          className={onlyFavs ? "chip active" : "chip"}
+          onClick={() => setOnlyFavs(!onlyFavs)}
+          aria-pressed={onlyFavs}
+        >
+          ★ Favoris {favCount}
+        </button>
         <label className="sort-select">
           <span className="muted">Trier par</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -166,7 +204,7 @@ export default function AlbumPage() {
         </label>
       </div>
 
-      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && !q && (
+      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && !onlyFavs && !q && (
         <>
           <h2>Vitraux numérotés</h2>
           <div className="card-grid">
@@ -189,12 +227,14 @@ export default function AlbumPage() {
             ? "Ton album est vide pour l'instant. "
             : q
               ? `Aucune carte ne correspond à « ${query.trim()} » avec ces filtres.`
-              : onlyDups
+              : onlyFavs
+                ? "Aucun favori ici pour l'instant : touche l'étoile ☆ d'une carte pour l'ajouter. "
+                : onlyDups
                 ? "Aucun doublon ici pour l'instant. "
                 : filter === "ancienne"
                   ? "Aucune ancienne carte. "
                   : "Aucune carte de cette rareté pour l'instant. "}
-          {!q && (
+          {!q && !onlyFavs && (
             <>
               <Link href="/cartes">Ouvre un booster</Link> !
             </>
@@ -203,13 +243,31 @@ export default function AlbumPage() {
       ) : (
         <div className="card-grid">
           {shown.map((o) => (
-            <TradingCard
-              key={o.card.id}
-              card={o.card}
-              count={copies(o)}
-              finish={o.finish}
-              onOpen={() => viewer.open({ card: o.card, count: copies(o), finish: o.finish })}
-            />
+            <div key={o.card.id} className={o.favorite ? "album-card is-fav" : "album-card"}>
+              <TradingCard
+                card={o.card}
+                count={copies(o)}
+                finish={o.finish}
+                onOpen={() => viewer.open({ card: o.card, count: copies(o), finish: o.finish })}
+              />
+              <button
+                type="button"
+                className="fav-star"
+                aria-pressed={!!o.favorite}
+                aria-label={o.favorite ? `Retirer ${o.card.name} de mes favoris` : `Mettre ${o.card.name} en favori`}
+                title={
+                  o.favorite
+                    ? favProtected
+                      ? "Favori protégé : ses doublons restent dans ton album. Touche pour retirer l'étoile."
+                      : "Favori (protection désactivée dans l'atelier). Touche pour retirer l'étoile."
+                    : "Mettre en favori : ses doublons seront protégés"
+                }
+                disabled={favBusy !== null}
+                onClick={() => toggleFavorite(o.card.id, !o.favorite)}
+              >
+                {o.favorite ? "★" : "☆"}
+              </button>
+            </div>
           ))}
         </div>
       )}

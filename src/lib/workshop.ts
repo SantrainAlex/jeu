@@ -61,6 +61,38 @@ export const nextRarity = (r: Rarity): Rarity | null => {
 /** Doublons d'une carte : tous les exemplaires en main sauf `keep` (au moins 1). */
 export const duplicates = (o: OwnedCard, keep = 1) => Math.max(0, copies(o) - Math.max(1, keep));
 
+/** Carte favorite protégée : le joueur n'a pas autorisé l'utilisation des doublons de ses favoris. */
+export const isProtected = (c: Collection, o: OwnedCard) => !!o.favorite && !c.favoritesTradable;
+
+/** Doublons qu'on peut vraiment utiliser (atelier, échanges, cadeaux) : 0 pour un favori protégé. */
+export const spare = (c: Collection, o: OwnedCard, keep = 1) => (isProtected(c, o) ? 0 : duplicates(o, keep));
+
+/** Doublons des favoris protégés (ceux qui restent de côté), pour l'expliquer au joueur. */
+export function protectedDuplicates(c: Collection, rarity?: Rarity) {
+  return Object.values(c.cards)
+    .filter((o) => isProtected(c, o) && (!rarity || o.card.rarity === rarity))
+    .reduce((s, o) => s + duplicates(o), 0);
+}
+
+/** Met une carte possédée en favori, ou l'en retire. Renvoie null si la carte n'est pas dans l'album. */
+export function setFavorite(c: Collection, id: number, on: boolean): Collection | null {
+  const o = c.cards[id];
+  if (!o || copies(o) < 1) return null;
+  if (!!o.favorite === on) return c;
+  const next: OwnedCard = { ...o };
+  if (on) next.favorite = true;
+  else delete next.favorite;
+  return { ...c, cards: { ...c.cards, [id]: next } };
+}
+
+/** Autorise (true) ou non (false) l'atelier et les échanges à utiliser les doublons des favoris. */
+export function setFavoritesTradable(c: Collection, on: boolean): Collection {
+  const next = { ...c };
+  if (on) next.favoritesTradable = true;
+  else delete next.favoritesTradable;
+  return next;
+}
+
 const spend = (o: OwnedCard, n: number): OwnedCard => ({ ...o, used: (o.used ?? 0) + n });
 
 function receive(c: Collection, card: Card, now: string): Collection {
@@ -80,7 +112,7 @@ function receive(c: Collection, card: Card, now: string): Collection {
 export function recyclePreview(c: Collection, keep = 1) {
   const byRarity = RARITIES.map((r) => ({ ...r, cards: 0, coins: 0 }));
   for (const o of Object.values(c.cards)) {
-    const n = duplicates(o, keep);
+    const n = spare(c, o, keep);
     if (!n) continue;
     const row = byRarity.find((r) => r.id === o.card.rarity)!;
     row.cards += n;
@@ -104,7 +136,7 @@ export function recycleAll(
   let count = 0;
   for (const [id, o] of Object.entries(cards)) {
     if (rarities && !rarities.includes(o.card.rarity)) continue;
-    const n = duplicates(o, keep);
+    const n = spare(c, o, keep);
     if (!n) continue;
     cards[id] = spend(o, n);
     gained += n * RECYCLE_VALUE[o.card.rarity];
@@ -129,7 +161,7 @@ function checkPicks(c: Collection, picks: Pick[], rarity?: Rarity) {
   const list: { id: number; n: number; o: OwnedCard }[] = [];
   for (const { id, n } of picks) {
     const o = c.cards[id];
-    if (seen.has(id) || !o || !Number.isSafeInteger(n) || n < 1 || n > duplicates(o)) return null;
+    if (seen.has(id) || !o || !Number.isSafeInteger(n) || n < 1 || n > spare(c, o)) return null;
     if (rarity && o.card.rarity !== rarity) return null;
     seen.add(id);
     list.push({ id, n, o });
@@ -155,7 +187,7 @@ export function recycleSome(c: Collection, picks: Pick[]): { collection: Collect
 /** Recycle un seul doublon d'une carte précise. */
 export function recycleOne(c: Collection, id: number): Collection | null {
   const o = c.cards[id];
-  if (!o || duplicates(o) < 1) return null;
+  if (!o || spare(c, o) < 1) return null;
   return { ...c, cards: { ...c.cards, [id]: spend(o, 1) }, coinsEarned: c.coinsEarned + RECYCLE_VALUE[o.card.rarity] };
 }
 
@@ -173,7 +205,7 @@ export function craft(c: Collection, card: Card, now = new Date().toISOString())
 export function tradeUpAvailable(c: Collection, rarity: Rarity) {
   return Object.values(c.cards)
     .filter((o) => o.card.rarity === rarity)
-    .reduce((s, o) => s + duplicates(o), 0);
+    .reduce((s, o) => s + spare(c, o), 0);
 }
 
 /**
@@ -202,7 +234,7 @@ export function tradeUp(
   } else for (let left = TRADE_UP_COUNT; left > 0; left--) {
     // la carte avec le plus de doublons donne un exemplaire, puis on recommence
     const [id, o] = Object.entries(cards)
-      .filter(([, o]) => o.card.rarity === rarity && duplicates(o) > 0)
+      .filter(([, o]) => o.card.rarity === rarity && spare(c, o) > 0)
       .sort(([, a], [, b]) => duplicates(b) - duplicates(a) || a.card.name.localeCompare(b.card.name))[0];
     cards[id] = spend(o, 1);
   }

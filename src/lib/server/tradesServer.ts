@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
-import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
+import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, favoriteBlockedText, giftBlocked, protectedFavorite, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import type { TradeNews } from "../news";
 import { ownsGame } from "../sameGame";
 import { raiseRarities, withPoolRarity, type Card } from "../cards";
@@ -116,6 +116,8 @@ async function sendGift(sb: SupabaseClient, me: string, to: string, cardId: numb
   if (blocked) throw new TradeError(GIFT_BLOCKED_TEXT[blocked], 429);
 
   const [mine, theirs] = await Promise.all([loadCards(sb, me), loadCards(sb, target.userId)]);
+  const fav = protectedFavorite(mine.collection, [{ id: cardId, n: 1 }]);
+  if (fav) throw new TradeError(favoriteBlockedText(fav));
   const items = itemsFrom(mine.collection, [{ id: cardId, n: 1 }]);
   if (!items) throw new TradeError("Tu n'as plus de doublon de cette carte : ton dernier exemplaire reste toujours à toi.");
   // on retient si la carte était nouvelle pour lui, pour l'afficher dans ses « Cadeaux reçus »
@@ -351,6 +353,8 @@ export async function runTrade(sb: SupabaseClient, me: string, action: TradeActi
       throw new TradeError(`${target.username} a déjà trop d'offres en attente, réessaie plus tard.`);
 
     const [mine, theirs] = await Promise.all([loadCards(sb, me), loadCards(sb, target.userId)]);
+    const fav = protectedFavorite(mine.collection, action.give);
+    if (fav) throw new TradeError(favoriteBlockedText(fav));
     const give = itemsFrom(mine.collection, action.give);
     if (!give) throw new TradeError("Tu n'as plus assez de doublons des cartes que tu proposes.");
     const want = itemsFrom(theirs.collection, action.want);
@@ -397,6 +401,8 @@ export async function runTrade(sb: SupabaseClient, me: string, action: TradeActi
   for (let attempt = 0; attempt < 3; attempt++) {
     const [from, to] = await Promise.all([loadCards(sb, trade.from_user), loadCards(sb, me)]);
     if (!itemsFrom(from.collection, lines.give)) throw new TradeError("L'autre joueur n'a plus les cartes qu'il te propose. Tu peux refuser cette offre.");
+    const fav = protectedFavorite(to.collection, lines.want);
+    if (fav) throw new TradeError(favoriteBlockedText(fav));
     const done = applyTrade(from.collection, to.collection, lines);
     if (!done) throw new TradeError("Tu n'as plus assez de doublons des cartes demandées.");
 

@@ -36,6 +36,8 @@ export type OwnedCard = {
   /** exemplaires utilisés à l'atelier (recyclage, échange de rareté, finitions) */
   used?: number;
   finish?: Finish;
+  /** carte mise en favori (étoile dans Mon album) : ses doublons sont protégés, sauf si `favoritesTradable` */
+  favorite?: boolean;
 };
 
 export type Collection = {
@@ -70,6 +72,8 @@ export type Collection = {
   challenges?: Partial<Record<ChallengeId, number>>;
   /** date (telle que la base l'écrit) de la dernière carte reçue d'un autre joueur déjà montrée en animation */
   arrivalsSeenAt?: string;
+  /** true = le joueur autorise l'atelier et les échanges à utiliser les doublons de ses favoris (absent = protégés) */
+  favoritesTradable?: boolean;
 };
 
 export type Data = { profile: Profile; ratings: Record<string, Rating>; collection: Collection };
