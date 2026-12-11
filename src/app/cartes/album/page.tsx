@@ -10,15 +10,8 @@ import { RARITIES, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { albumGroup, albumStats } from "@/lib/album";
+import { fold } from "@/lib/fold";
 
-/** « Pokémon : Légendes » → « pokemon legendes » (sans accents ni ponctuation) */
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 type Sort = "rarete" | "doublons" | "nom" | "recent";
 const SORTS: { id: Sort; label: string }[] = [
