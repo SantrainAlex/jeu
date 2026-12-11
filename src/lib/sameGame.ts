@@ -1,4 +1,4 @@
-import type { Card } from "./cards";
+import { bestRarity, raiseRarities, type Card } from "./cards";
 import type { Collection, Finish, OwnedCard } from "./data";
 import { SAME_GAME_YEARS, normalizeTitle } from "./merge";
 
@@ -51,7 +51,8 @@ function mergeOwned(a: OwnedCard, b: OwnedCard, card: Card): OwnedCard {
 /**
  * Range sous un seul numéro chaque jeu de l'album : celui des boosters actuels si le jeu y est, sinon le premier
  * trouvé dans l'album. Si l'album contenait le même jeu en plusieurs exemplaires séparés, ils sont réunis
- * (exemplaires additionnés). Renvoie la collection telle quelle si rien ne change.
+ * (exemplaires additionnés). La rareté enregistrée ne baisse jamais ; elle monte si le jeu est monté dans le
+ * catalogue. Renvoie la collection telle quelle si rien ne change.
  */
 export function unifyWithPool(c: Collection, pool: Card[]): Collection {
   const byTitle = new Map<string, Card[]>();
@@ -70,7 +71,13 @@ export function unifyWithPool(c: Collection, pool: Card[]): Collection {
     const target = match ? String(match.id) : (findOwnedKey(cards, o.card) ?? key);
     const there = cards[target];
     if (target !== key) changed = true;
-    cards[target] = there ? mergeOwned(there, o, there.card) : match ? { ...o, card: match } : o;
+    // la rareté ne baisse jamais : on garde la plus haute entre la carte possédée et celle du catalogue
+    cards[target] = there
+      ? mergeOwned(there, o, { ...there.card, rarity: bestRarity(there.card.rarity, o.card.rarity) })
+      : match
+        ? { ...o, card: { ...match, rarity: bestRarity(o.card.rarity, match.rarity) } }
+        : o;
   }
-  return changed ? { ...c, cards } : c;
+  // un jeu monté en rareté dans le catalogue fait monter la carte possédée (mais jamais l'inverse)
+  return raiseRarities(changed ? { ...c, cards } : c, pool);
 }

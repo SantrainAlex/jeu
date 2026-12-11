@@ -46,17 +46,13 @@ export default function AlbumPage() {
   }, []);
 
   const poolById = useMemo(() => (pool ? new Map(pool.map((c) => [c.id, c])) : null), [pool]);
-  // les cartes déjà possédées prennent l'image actuelle (jaquette verticale quand elle existe), et la rareté du
-  // catalogue actuel quand elles y sont : celle qui sert aux filtres et aux compteurs, pour que tout concorde
+  // les cartes déjà possédées prennent l'image actuelle (jaquette verticale quand elle existe) ; leur rareté est celle
+  // obtenue, ou celle du catalogue si le jeu est monté depuis (jamais plus basse), la même que filtres, compteurs et échanges
   const owned = useMemo(
     () =>
       Object.values(collection.cards)
         .filter((o) => copies(o) >= 1)
-        .map((o) => {
-          const card = withPoolArt(o.card, poolById);
-          const group = albumGroup(card, poolById);
-          return { ...o, card: group === "ancienne" || group === card.rarity ? card : { ...card, rarity: group } };
-        }),
+        .map((o) => ({ ...o, card: withPoolArt(o.card, poolById) })),
     [collection.cards, poolById],
   );
   const vitraux = collection.vitraux.map((v) => ({ ...v, card: withPoolArt(v.card, poolById) }));
