@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
 import { BuyBoosters } from "@/components/BuyBoosters";
-import { DuplicatePicker, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
+import { fold } from "@/lib/fold";
+import { DuplicatePicker, DuplicateSearch, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
 import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, rarityInfo, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
@@ -54,6 +55,7 @@ export default function WorkshopPage() {
   const [recycleMode, setRecycleMode] = useState<"auto" | "choose">("auto");
   const [recyclePicks, setRecyclePicks] = useState<Picks>({});
   const [recycleRarity, setRecycleRarity] = useState<Rarity | null>(null);
+  const [recycleQuery, setRecycleQuery] = useState("");
   const [tradeRarity, setTradeRarity] = useState<Rarity | null>(null);
   const [tradePicks, setTradePicks] = useState<Picks>({});
   const viewer = useCardViewer();
@@ -115,14 +117,19 @@ export default function WorkshopPage() {
     0,
   );
   const tradeCount = pickTotal(tradePicks);
-  /** Coche tous les doublons visibles (en gardant 1 exemplaire de chaque carte). */
+  /** Coche tous les doublons visibles (rareté + recherche, en gardant 1 exemplaire de chaque carte). */
   const pickAllVisible = () =>
     setRecyclePicks({
       // garde ce qui est déjà choisi dans les autres raretés
       ...recyclePicks,
       ...Object.fromEntries(
         usable
-          .filter((o) => duplicates(o) > 0 && (!recycleRarity || o.card.rarity === recycleRarity))
+          .filter(
+            (o) =>
+              duplicates(o) > 0 &&
+              (!recycleRarity || o.card.rarity === recycleRarity) &&
+              fold(o.card.name).includes(fold(recycleQuery)),
+          )
           .map((o) => [o.card.id, duplicates(o)]),
       ),
     });
@@ -262,6 +269,7 @@ export default function WorkshopPage() {
               Choisis avec − / + combien d&apos;exemplaires de chaque carte tu recycles. Ceux que tu ne choisis pas restent de
               côté (par exemple pour passer une carte en Argent).
             </p>
+            <DuplicateSearch query={recycleQuery} onChange={setRecycleQuery} />
             <div className="sorts" role="group" aria-label="Rareté">
               <button
                 type="button"
@@ -297,7 +305,14 @@ export default function WorkshopPage() {
                 Rien choisir
               </button>
             </div>
-            <DuplicatePicker owned={usable} picks={recyclePicks} onChange={setRecyclePicks} rarity={recycleRarity} />
+            <DuplicatePicker
+              owned={usable}
+              picks={recyclePicks}
+              onChange={setRecyclePicks}
+              rarity={recycleRarity}
+              query={recycleQuery}
+              onQueryChange={setRecycleQuery}
+            />
             <div className="row-actions">
               <button
                 type="button"
@@ -467,6 +482,7 @@ export default function WorkshopPage() {
               </span>
             </h3>
             <DuplicatePicker
+              key={tradeRarity}
               owned={usable}
               picks={tradePicks}
               onChange={setTradePicks}
