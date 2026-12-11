@@ -6,7 +6,7 @@
  * - Site sans comptes (Supabase pas configuré) : tout se passe dans le navigateur, comme avant.
  */
 import type { Card } from "./cards";
-import { applyAdvent, applyBuyBooster, applyChallenge, applyWorkshop, type CardAction } from "./cardRules";
+import { applyAdvent, applyBuyBooster, applyFavorite, applyChallenge, applyWorkshop, type CardAction } from "./cardRules";
 import { withLegacyBonus } from "./quests";
 import { unifyWithPool } from "./sameGame";
 import { cloudEnabled, serverCardAction, type ServerCardResult } from "./cloud";
@@ -61,5 +61,7 @@ async function act(action: CardAction, pool: Card[]): Promise<ServerCardResult> 
     return res ?? { error };
   }
   if (action.type === "tidy") return updateCollection((c) => ({ collection: unifyWithPool(c, pool) })) ?? { error: "Action impossible." };
+  if (action.type === "favorite" || action.type === "favoritesTradable")
+    return updateCollection((c) => applyFavorite(c, action)) ?? { error: "Cette carte n'est plus dans ton album." };
   return updateCollection((c) => applyWorkshop(c, action, pool)) ?? { error: "Action impossible." };
 }

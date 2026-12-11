@@ -8,7 +8,7 @@ import type { Card } from "./cards";
 import type { Collection } from "./data";
 import { periodKey } from "./quests";
 import { findOwnedKey } from "./sameGame";
-import { duplicates } from "./workshop";
+import { isProtected, spare } from "./workshop";
 
 export const TRADE_LIMITS = {
   /** cartes différentes de chaque côté */
@@ -120,7 +120,7 @@ export function parseTradeAction(raw: unknown): TradeAction | null {
 export function tradableCards(c: Collection): TradeItem[] {
   const order = ["mythique", "legendaire", "epique", "rare", "commune"];
   return Object.values(c.cards)
-    .map((o) => ({ id: o.card.id, n: duplicates(o), card: o.card }))
+    .map((o) => ({ id: o.card.id, n: spare(c, o), card: o.card }))
     .filter((x) => x.n > 0)
     .sort((a, b) => order.indexOf(a.card.rarity) - order.indexOf(b.card.rarity) || a.card.name.localeCompare(b.card.name, "fr"));
 }
@@ -130,12 +130,25 @@ export function itemsFrom(c: Collection, lines: TradeLine[]): TradeItem[] | null
   const items: TradeItem[] = [];
   for (const l of lines) {
     const o = c.cards[l.id];
-    if (!o || duplicates(o) < l.n) return null;
+    if (!o || spare(c, o) < l.n) return null;
     // la carte reçue est une carte normale : la finition argent ou or reste chez celui qui la donne
     items.push({ ...l, card: o.card });
   }
   return items;
 }
+
+/** Le nom de la première carte de ces lignes qui est un favori protégé de ce joueur (pour un message clair), sinon null. */
+export function protectedFavorite(c: Collection, lines: TradeLine[]): string | null {
+  for (const l of lines) {
+    const o = c.cards[l.id];
+    if (o && isProtected(c, o)) return o.card.name;
+  }
+  return null;
+}
+
+/** Message affiché quand on essaie de donner un favori protégé. */
+export const favoriteBlockedText = (name: string) =>
+  `« ${name} » est dans tes favoris protégés : ses doublons ne peuvent pas être échangés ni offerts. Pour le faire quand même, coche « Autoriser l'utilisation de mes favoris » dans l'atelier, ou retire l'étoile dans Mon album.`;
 
 function take(c: Collection, items: TradeItem[]): Collection {
   const cards = { ...c.cards };

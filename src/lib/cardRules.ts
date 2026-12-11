@@ -8,7 +8,7 @@ import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
-import { MAX_BUY, MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, tradeUp, upgrade, type Pick } from "./workshop";
+import { MAX_BUY, MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, setFavorite, setFavoritesTradable, tradeUp, upgrade, type Pick } from "./workshop";
 
 export type CardAction =
   | { type: "booster" }
@@ -24,12 +24,19 @@ export type CardAction =
   | { type: "advent"; day: number }
   | { type: "claimChallenge"; id: ChallengeId }
   /** range l'album : un même jeu sous plusieurs numéros de carte est réuni (voir sameGame.ts) */
-  | { type: "tidy" };
+  | { type: "tidy" }
+  /** étoile de Mon album : mettre une carte en favori (on = true) ou l'en retirer */
+  | { type: "favorite"; id: number; on: boolean }
+  /** case de l'atelier : autoriser (on = true) l'atelier et les échanges à utiliser les doublons des favoris */
+  | { type: "favoritesTradable"; on: boolean };
 
 export type WorkshopAction = Exclude<
   CardAction,
-  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" } | { type: "tidy" }
+  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" } | { type: "tidy" } | FavoriteAction
 >;
+
+/** Les réglages des favoris : ce ne sont pas des actions de l'atelier (elles ne comptent pas pour les quêtes). */
+export type FavoriteAction = Extract<CardAction, { type: "favorite" } | { type: "favoritesTradable" }>;
 
 /** Résultat renvoyé au navigateur après une action. */
 export type CardActionResult = {
@@ -75,6 +82,10 @@ export function parseAction(raw: unknown): CardAction | null {
       return isId(a.count) && a.count >= 1 && a.count <= MAX_BUY ? { type: "buyBooster", count: a.count } : null;
     case "tidy":
       return { type: "tidy" };
+    case "favorite":
+      return isId(a.id) && typeof a.on === "boolean" ? { type: "favorite", id: a.id, on: a.on } : null;
+    case "favoritesTradable":
+      return typeof a.on === "boolean" ? { type: "favoritesTradable", on: a.on } : null;
     case "advent":
       return isId(a.day) && a.day >= 1 && a.day <= ADVENT_DAYS ? { type: "advent", day: a.day } : null;
     case "recycleAll": {
@@ -190,6 +201,12 @@ export function applyAdvent(c: Collection, day: number, pool: Card[], now = Date
 export function applyBuyBooster(c: Collection, count = 1, now = Date.now()): CardActionResult | null {
   const next = buyBooster(c, count);
   return next && { collection: recordWorkshop(next, 0, now) };
+}
+
+/** Met une carte en favori / l'en retire, ou change la protection des favoris. Null si la carte n'est pas à toi. */
+export function applyFavorite(c: Collection, action: FavoriteAction): CardActionResult | null {
+  const next = action.type === "favorite" ? setFavorite(c, action.id, action.on) : setFavoritesTradable(c, action.on);
+  return next && { collection: next };
 }
 
 /**

@@ -23,7 +23,9 @@ import {
   RECYCLE_VALUE,
   TRADE_UP_COUNT,
   duplicates,
+  isProtected,
   nextFinish,
+  protectedDuplicates,
   nextRarity,
   recyclePreview,
   tradeUpAvailable,
@@ -80,6 +82,11 @@ export default function WorkshopPage() {
   const poolById = pool ? new Map(pool.map((c) => [c.id, c])) : null;
   // les cartes déjà possédées prennent l'image actuelle (jaquette verticale quand elle existe)
   const owned = Object.values(collection.cards).map((o) => ({ ...o, card: withPoolArt(o.card, poolById) }));
+  // les favoris protégés n'apparaissent pas dans les choix de doublons
+  const usable = owned.filter((o) => !isProtected(collection, o));
+  const favCount = owned.filter((o) => o.favorite && copies(o) >= 1).length;
+  const favKept = protectedDuplicates(collection);
+  const favTradable = !!collection.favoritesTradable;
 
   const missing = useMemo(() => {
     if (!pool) return [];
@@ -116,7 +123,7 @@ export default function WorkshopPage() {
       // garde ce qui est déjà choisi dans les autres raretés
       ...recyclePicks,
       ...Object.fromEntries(
-        owned
+        usable
           .filter(
             (o) =>
               duplicates(o) > 0 &&
@@ -178,10 +185,63 @@ export default function WorkshopPage() {
         </p>
       )}
 
+      {/* ---------- Favoris ---------- */}
+      <section className="panel" id="favoris">
+        <h2>
+          <span className="fav-star-inline" aria-hidden="true">★</span> Mes cartes favorites
+        </h2>
+        <p className="muted">
+          {favCount > 0 ? (
+            <>
+              Tu as <strong>{favCount > 1 ? `${n(favCount)} cartes favorites` : "1 carte favorite"}</strong>.{" "}
+            </>
+          ) : (
+            <>Tu n&apos;as pas encore de favori. </>
+          )}
+          Pour mettre une carte en favori, touche son étoile ☆ dans <Link href="/cartes/album">Mon album</Link>.
+        </p>
+        <label className="fav-settings">
+          <input
+            type="checkbox"
+            checked={favTradable}
+            disabled={busy}
+            onChange={(e) => {
+              const on = e.target.checked;
+              act({ type: "favoritesTradable", on }, () =>
+                on
+                  ? "C'est noté : les doublons de tes favoris peuvent maintenant être recyclés, utilisés pour monter en rareté, échangés ou offerts."
+                  : "C'est noté : tes favoris sont de nouveau protégés.",
+              );
+            }}
+          />
+          <span>
+            <strong>Autoriser l&apos;utilisation de mes favoris</strong>
+            <span className="muted small" style={{ display: "block" }}>
+              Coche cette case si tu acceptes que les doublons de tes favoris partent comme les autres.
+            </span>
+          </span>
+        </label>
+        <p className="notice" role="status">
+          {favTradable
+            ? "⚠️ Protection désactivée : les doublons de tes favoris peuvent être recyclés, utilisés pour monter en rareté, proposés en échange ou offerts en cadeau. Ton dernier exemplaire reste toujours à toi."
+            : favKept > 0
+              ? `🔒 Favoris protégés : ${plural(favKept, "doublon")} de tes favoris ${favKept > 1 ? "restent" : "reste"} dans ton album. Ils ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau.`
+              : "🔒 Favoris protégés : leurs doublons ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau."}{" "}
+          Les finitions argent et or restent possibles sur tes favoris.
+        </p>
+      </section>
+
       {/* ---------- Recycler ---------- */}
       <section className="panel">
         <h2>Recycler mes doublons</h2>
         <p className="muted">Chaque doublon rapporte des pièces selon sa rareté.</p>
+        {favKept > 0 && (
+          <p className="muted small">
+            <span className="fav-star-inline" aria-hidden="true">★</span> {plural(favKept, "doublon")} de tes favoris{" "}
+            {favKept > 1 ? "sont protégés et ne seront pas recyclés" : "est protégé et ne sera pas recyclé"} (
+            <a href="#favoris">réglage</a>).
+          </p>
+        )}
         <div className="sorts" role="group" aria-label="Façon de recycler">
           {(
             [
@@ -246,7 +306,7 @@ export default function WorkshopPage() {
               </button>
             </div>
             <DuplicatePicker
-              owned={owned}
+              owned={usable}
               picks={recyclePicks}
               onChange={setRecyclePicks}
               rarity={recycleRarity}
@@ -364,6 +424,12 @@ export default function WorkshopPage() {
           Donne {TRADE_UP_COUNT} doublons d&apos;une rareté pour une carte au hasard de la rareté au-dessus. Les cartes que
           tu as en plus grand nombre partent en premier, ou appuie sur « Choisir » pour décider toi-même lesquels donner.
         </p>
+        {favKept > 0 && (
+          <p className="muted small">
+            <span className="fav-star-inline" aria-hidden="true">★</span> Les doublons de tes favoris ne sont pas comptés
+            ici : ils sont protégés (<a href="#favoris">réglage</a>).
+          </p>
+        )}
         <div className="trade-list">
           {RARITIES.filter((r) => nextRarity(r.id)).map((r) => {
             const have = tradeUpAvailable(collection, r.id);
@@ -417,7 +483,7 @@ export default function WorkshopPage() {
             </h3>
             <DuplicatePicker
               key={tradeRarity}
-              owned={owned}
+              owned={usable}
               picks={tradePicks}
               onChange={setTradePicks}
               rarity={tradeRarity}
