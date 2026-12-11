@@ -183,12 +183,45 @@ export function consumePack<T extends PackState>(state: T, now = Date.now()): T 
   return null;
 }
 
+const RARITY_ORDER: Rarity[] = RARITIES.map((r) => r.id);
+
+/** La plus haute des deux raretés. */
+export function bestRarity(a: Rarity, b: Rarity): Rarity {
+  return RARITY_ORDER.indexOf(a) >= RARITY_ORDER.indexOf(b) ? a : b;
+}
+
+/**
+ * La rareté d'une carte possédée : celle qu'elle avait quand tu l'as eue, ou celle du catalogue actuel si le
+ * jeu est monté depuis. Une carte déjà possédée ne baisse jamais de rareté quand la popularité du jeu change.
+ */
+export function withPoolRarity(card: Card, pool: Map<number, Card> | null): Card {
+  const fresh = pool?.get(card.id);
+  if (!fresh) return card;
+  const rarity = bestRarity(card.rarity, fresh.rarity);
+  return rarity === card.rarity ? card : { ...card, rarity };
+}
+
+/** Monte (jamais ne baisse) la rareté enregistrée des cartes d'une collection. Renvoie la même collection si rien ne change. */
+export function raiseRarities<C extends { cards: Record<string, { card: Card }> }>(c: C, pool: Card[] | Map<number, Card>): C {
+  const map = pool instanceof Map ? pool : new Map(pool.map((p) => [p.id, p]));
+  let cards: Record<string, { card: Card }> | null = null;
+  for (const [key, o] of Object.entries(c.cards)) {
+    const card = withPoolRarity(o.card, map);
+    if (card === o.card) continue;
+    cards ??= { ...c.cards };
+    cards[key] = { ...o, card };
+  }
+  return cards ? { ...c, cards: cards as C["cards"] } : c;
+}
+
 /**
  * Remet à jour l'image d'une carte déjà possédée avec celle de la collection actuelle
- * (les anciennes cartes gardent l'image enregistrée au moment où on les a eues).
+ * (les anciennes cartes gardent l'image enregistrée au moment où on les a eues),
+ * et sa rareté si le jeu est monté en rareté (jamais vers le bas, voir withPoolRarity).
  */
 export function withPoolArt(card: Card, pool: Map<number, Card> | null): Card {
+  const raised = withPoolRarity(card, pool);
   const fresh = pool?.get(card.id);
-  if (!fresh || (fresh.cover ?? null) === (card.cover ?? null)) return card;
-  return { ...card, image: fresh.image ?? card.image, cover: fresh.cover };
+  if (!fresh || (fresh.cover ?? null) === (card.cover ?? null)) return raised;
+  return { ...raised, image: fresh.image ?? card.image, cover: fresh.cover };
 }

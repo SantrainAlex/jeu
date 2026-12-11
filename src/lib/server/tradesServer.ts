@@ -8,7 +8,29 @@ import type { Collection } from "../data";
 import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import type { TradeNews } from "../news";
 import { ownsGame } from "../sameGame";
-import { loadCards, saveCards } from "./cardsServer";
+import { raiseRarities, withPoolRarity, type Card } from "../cards";
+import { getCardPool } from "../cardPool";
+import { loadCards as loadStoredCards, saveCards } from "./cardsServer";
+
+/** Le catalogue actuel des boosters, par numéro de carte (null s'il ne répond pas : on garde les raretés enregistrées). */
+async function poolMap(): Promise<Map<number, Card> | null> {
+  try {
+    const { cards } = await getCardPool();
+    return new Map(cards.map((c) => [c.id, c]));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * La collection d'un joueur, avec la même rareté que dans son album : celle de la carte obtenue, ou celle du
+ * catalogue si le jeu est monté depuis (une carte possédée ne baisse jamais). Ainsi l'échange montre la même
+ * rareté que l'album, même si ce joueur n'est pas revenu sur le site depuis.
+ */
+async function loadCards(sb: SupabaseClient, userId: string) {
+  const [row, pool] = await Promise.all([loadStoredCards(sb, userId), poolMap()]);
+  return pool ? { ...row, collection: raiseRarities(row.collection, pool) } : row;
+}
 
 export class TradeError extends Error {
   constructor(message: string, public status = 409) {
@@ -279,6 +301,10 @@ export async function listTrades(sb: SupabaseClient, me: string): Promise<Trades
   const { data: profiles, error } = await sb.from("profiles").select("user_id, username").in("user_id", ids);
   if (error) throw error;
   const names = new Map((profiles ?? []).map((p) => [p.user_id as string, p.username as string]));
+  // les cartes d'une offre sont enregistrées telles qu'au moment de l'offre : on montre leur rareté d'aujourd'hui
+  // (jamais plus basse), la même que dans l'album
+  const pool = await poolMap();
+  const fresh = (items: TradeItem[]) => (pool ? items.map((it) => ({ ...it, card: withPoolRarity(it.card, pool) })) : items);
 
   const view = (r: TradeRow): TradeView => {
     const sent = r.from_user === me;
@@ -286,8 +312,8 @@ export async function listTrades(sb: SupabaseClient, me: string): Promise<Trades
       id: r.id,
       sent,
       other: names.get(sent ? r.to_user : r.from_user) ?? "Joueur supprimé",
-      give: r.give,
-      want: r.want,
+      give: fresh(r.give),
+      want: fresh(r.want),
       status: r.status,
       createdAt: r.created_at,
       resolvedAt: r.resolved_at,
