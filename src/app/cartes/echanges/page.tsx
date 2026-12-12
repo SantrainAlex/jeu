@@ -431,6 +431,7 @@ export default function TradesPage() {
                 markMissing={player.newForThem ? (id) => player.newForThem!.includes(id) : undefined}
                 missingLabel={`Nouvelle pour ${player.username}`}
                 ownedLabel="Il l'a déjà"
+                onlyMissingLabel={`Seulement celles que ${player.username} n'a pas`}
               />
               <Picker
                 title={`Tu veux (cartes de ${player.username})`}
@@ -440,6 +441,7 @@ export default function TradesPage() {
                 onChange={setWant}
                 markMissing={(id) => !collection.cards[id]}
                 missingLabel="Nouvelle pour toi"
+                onlyMissingLabel="Seulement celles que je n'ai pas"
               />
             </div>
             <p className="muted small">
@@ -567,6 +569,7 @@ function Picker({
   markMissing,
   missingLabel,
   ownedLabel,
+  onlyMissingLabel,
 }: {
   title: string;
   empty: string;
@@ -578,9 +581,16 @@ function Picker({
   missingLabel?: string;
   /** petit texte pour les cartes qu'il a déjà (sinon rien) */
   ownedLabel?: string;
+  /** texte du bouton qui ne garde que les cartes signalées « nouvelles » (sinon pas de bouton) */
+  onlyMissingLabel?: string;
 }) {
   const [q, setQ] = useState("");
-  const shown = cards.filter((c) => q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const missingCount = markMissing ? cards.filter((c) => markMissing(c.id)).length : 0;
+  const filterOn = onlyMissing && !!markMissing;
+  const shown = cards.filter(
+    (c) => (q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase())) && (!filterOn || markMissing!(c.id)),
+  );
   const kinds = Object.values(picked).filter((n) => n > 0).length;
   const full = total(picked) >= TRADE_LIMITS.copiesPerSide;
   const set = (id: number, n: number) => {
@@ -599,8 +609,17 @@ function Picker({
         <p className="muted">{empty}</p>
       ) : (
         <>
-          {cards.length > 8 && (
-            <input className="search-input" type="search" placeholder="Filtrer…" aria-label={`Filtrer : ${title}`} value={q} onChange={(e) => setQ(e.target.value)} />
+          {(cards.length > 8 || (markMissing && onlyMissingLabel)) && (
+            <div className="gift-filters">
+              {cards.length > 8 && (
+                <input className="search-input" type="search" placeholder="Filtrer…" aria-label={`Filtrer : ${title}`} value={q} onChange={(e) => setQ(e.target.value)} />
+              )}
+              {markMissing && onlyMissingLabel && (
+                <button type="button" className={`chip${filterOn ? " active" : ""}`} aria-pressed={filterOn} onClick={() => setOnlyMissing(!onlyMissing)}>
+                  {onlyMissingLabel} <span className="chip-count">{missingCount}</span>
+                </button>
+              )}
+            </div>
           )}
           <ul className="trade-pick-list">
             {shown.slice(0, 60).map((c) => {
@@ -632,6 +651,7 @@ function Picker({
                 </li>
               );
             })}
+            {shown.length === 0 && <li className="muted small">Aucune carte ne correspond.</li>}
             {shown.length > 60 && <li className="muted small">… et {shown.length - 60} autres : filtre par nom.</li>}
           </ul>
         </>
