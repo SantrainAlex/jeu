@@ -625,10 +625,13 @@ export default function WorkshopPage() {
       <section className="panel">
         <h2>Finitions argent et or</h2>
         <p className="muted">
-          Avec {FINISHES[0].need} exemplaires d&apos;une carte, passe-la en <strong className="silver">Argent</strong> (
-          {FINISHES[0].cost} doublons utilisés). Pour une carte <strong className="gold-text">Or</strong>, il faut{" "}
-          {SILVER_FOR_GOLD} cartes Argent : ta carte Argent + {FINISHES[1].cost} doublons (l&apos;équivalent de{" "}
-          {SILVER_FOR_GOLD - 1} cartes Argent de plus), soit {SILVER_FOR_GOLD * FINISHES[0].need} exemplaires au total.
+          {FINISHES[0].need} exemplaires d&apos;une carte = 1 carte <strong className="silver">Argent</strong>.{" "}
+          {SILVER_FOR_GOLD} cartes <strong className="silver">Argent</strong> = 1 carte{" "}
+          <strong className="gold-text">Or</strong>.
+        </p>
+        <p className="muted">
+          Ta carte Argent compte déjà pour 1 : il te faut encore {FINISHES[1].cost} doublons (
+          {SILVER_FOR_GOLD - 1} × {FINISHES[0].need}) pour la passer en Or.
         </p>
         {upgradable.length === 0 ? (
           <p className="muted">Aucune carte n&apos;a encore assez d&apos;exemplaires.</p>
