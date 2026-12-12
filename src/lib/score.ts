@@ -19,7 +19,7 @@ export const RARITY_POINTS: Record<Rarity, number> = {
   mythique: 100,
 };
 
-export const FINISH_MULTIPLIER: Record<Finish, number> = { argent: 2, or: 3 };
+export const FINISH_MULTIPLIER: Record<Finish, number> = { argent: 2, or: 3, diamant: 5 };
 
 export const VITRAIL_POINTS = 150;
 

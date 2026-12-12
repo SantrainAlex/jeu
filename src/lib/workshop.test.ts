@@ -81,6 +81,20 @@ describe("atelier", () => {
     expect(copies(c.cards[1])).toBe(1);
     expect(upgrade(c, 1)).toBeNull();
   });
+
+  it("passe une carte Or en Diamant avec 5 cartes Or (125 exemplaires en tout)", () => {
+    let c = withCards([[card(1), 125]]);
+    c = upgrade(c, 1)!; // Argent : 4 utilisés
+    c = upgrade(c, 1)!; // Or : 20 utilisés
+    expect(copies(c.cards[1])).toBe(101);
+    c = upgrade(c, 1)!;
+    expect(c.cards[1].finish).toBe("diamant");
+    expect(copies(c.cards[1])).toBe(1);
+    expect(upgrade(c, 1)).toBeNull();
+    // il manque un exemplaire
+    c = upgrade(upgrade(withCards([[card(1), 124]]), 1)!, 1)!;
+    expect(upgrade(c, 1)).toBeNull();
+  });
 });
 
 describe("acheter un booster", () => {

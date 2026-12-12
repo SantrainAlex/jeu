@@ -1,5 +1,5 @@
 import { bestRarity, raiseRarities, type Card } from "./cards";
-import type { Collection, Finish, OwnedCard } from "./data";
+import { bestFinish, type Collection, type OwnedCard } from "./data";
 import { SAME_GAME_YEARS, normalizeTitle } from "./merge";
 
 /**
@@ -33,8 +33,6 @@ export function findOwnedKey(cards: Collection["cards"], card: Pick<Card, "id" |
 export const ownsGame = (cards: Collection["cards"], card: Pick<Card, "id" | "name" | "released">) =>
   findOwnedKey(cards, card) !== undefined;
 
-const FINISH_ORDER: (Finish | undefined)[] = [undefined, "argent", "or"];
-const bestFinish = (a?: Finish, b?: Finish) => (FINISH_ORDER.indexOf(a) >= FINISH_ORDER.indexOf(b) ? a : b);
 
 function mergeOwned(a: OwnedCard, b: OwnedCard, card: Card): OwnedCard {
   const used = (a.used ?? 0) + (b.used ?? 0);

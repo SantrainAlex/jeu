@@ -48,7 +48,7 @@ export default function LeaderboardPage() {
       </ul>
       <p className="muted small">
         Les doublons ne comptent pas. Une carte en finition argent vaut ×{FINISH_MULTIPLIER.argent}, en or ×
-        {FINISH_MULTIPLIER.or}. Les points sont calculés par le serveur à partir de ta collection : impossible de tricher.
+        {FINISH_MULTIPLIER.or}, en diamant ×{FINISH_MULTIPLIER.diamant}. Les points sont calculés par le serveur à partir de ta collection : impossible de tricher.
       </p>
 
       {!cloudEnabled ? (

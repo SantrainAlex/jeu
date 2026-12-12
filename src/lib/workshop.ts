@@ -3,7 +3,7 @@
  * - recycler des doublons en pièces ;
  * - fabriquer une carte qui manque avec ses pièces ;
  * - échanger plusieurs doublons d'une rareté contre une carte au hasard de la rareté au-dessus ;
- * - passer une carte en finition argent puis or ;
+ * - passer une carte en finition argent, puis or, puis diamant ;
  * - acheter un booster avec ses pièces.
  * Règle d'or : ton dernier exemplaire d'une carte n'est jamais utilisé.
  */
@@ -47,27 +47,31 @@ export const affordableBoosters = (wallet: number): number => Math.min(MAX_BUY, 
 /** Nombre de doublons d'une rareté à donner pour une carte de la rareté au-dessus. */
 export const TRADE_UP_COUNT = 5;
 
-/** Exemplaires d'une carte qu'il faut pour faire une carte Argent (1 gardé + 4 doublons). */
-export const SILVER_COPIES = 5;
-/** Cartes Argent qu'il faut réunir pour faire une carte Or. */
-export const SILVER_FOR_GOLD = 5;
+/** Il faut 5 cartes d'une finition pour faire 1 carte de la finition au-dessus (5 cartes = 1 Argent, 5 Argent = 1 Or…). */
+export const FINISH_STEP = 5;
+/** Ancien nom gardé : cartes Argent qu'il faut réunir pour faire une carte Or. */
+export const SILVER_FOR_GOLD = FINISH_STEP;
+
+const LADDER: { id: Finish; label: string }[] = [
+  { id: "argent", label: "Argent" },
+  { id: "or", label: "Or" },
+  { id: "diamant", label: "Diamant" },
+];
 
 /**
- * Finitions : exemplaires qu'il faut avoir en main, et combien sont utilisés.
- * - Argent : 5 exemplaires, 4 doublons utilisés.
- * - Or : 5 cartes Argent. Ta carte est déjà en Argent, il faut donc l'équivalent de 4 cartes Argent de plus,
- *   soit 4 × 5 = 20 doublons utilisés (25 exemplaires en tout depuis le départ).
+ * Finitions : exemplaires qu'il faut avoir en main, combien sont utilisés, et combien ça fait depuis le départ.
+ * Une carte Argent vaut 5 exemplaires, une Or 25, une Diamant 125. Ta carte compte déjà pour la finition qu'elle a :
+ * - Argent : 4 doublons utilisés (5 exemplaires) ;
+ * - Or : 4 cartes Argent de plus = 20 doublons (25 en tout) ;
+ * - Diamant : 4 cartes Or de plus = 100 doublons (125 en tout).
  */
-export const FINISHES: { id: Finish; label: string; need: number; cost: number; from?: Finish }[] = [
-  { id: "argent", label: "Argent", need: SILVER_COPIES, cost: SILVER_COPIES - 1 },
-  {
-    id: "or",
-    label: "Or",
-    need: (SILVER_FOR_GOLD - 1) * SILVER_COPIES + 1,
-    cost: (SILVER_FOR_GOLD - 1) * SILVER_COPIES,
-    from: "argent",
+export const FINISHES: { id: Finish; label: string; need: number; cost: number; total: number; from?: Finish }[] = LADDER.map(
+  (f, i) => {
+    const total = FINISH_STEP ** (i + 1);
+    const cost = total - FINISH_STEP ** i;
+    return { ...f, need: cost + 1, cost, total, ...(i ? { from: LADDER[i - 1].id } : {}) };
   },
-];
+);
 
 export const nextRarity = (r: Rarity): Rarity | null => {
   const i = RARITIES.findIndex((x) => x.id === r);

@@ -26,7 +26,12 @@ export type Rating = {
 };
 
 /** Finition d'une carte, débloquée à l'atelier avec des doublons. */
-export type Finish = "argent" | "or";
+export type Finish = "argent" | "or" | "diamant";
+/** Les finitions dans l'ordre, de la plus simple à la plus rare. */
+export const FINISH_ORDER: Finish[] = ["argent", "or", "diamant"];
+/** La meilleure des deux finitions. */
+export const bestFinish = (a?: Finish, b?: Finish): Finish | undefined =>
+  (a ? FINISH_ORDER.indexOf(a) : -1) >= (b ? FINISH_ORDER.indexOf(b) : -1) ? a : b;
 
 export type OwnedCard = {
   card: Card;

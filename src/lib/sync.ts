@@ -1,4 +1,4 @@
-import type { Data } from "./data";
+import { bestFinish, type Data } from "./data";
 
 type Stock = { stock?: number; stockAt?: string | null };
 const latestStock = (a: Stock, b: Stock): Stock => {
@@ -29,7 +29,7 @@ export function mergeData(local: Data, cloud: Data): Data {
     if (!other) cards[id] = entry;
     else {
       const used = Math.max(other.used ?? 0, entry.used ?? 0);
-      const finish = other.finish === "or" || entry.finish === "or" ? "or" : (other.finish ?? entry.finish);
+      const finish = bestFinish(other.finish, entry.finish);
       cards[id] = {
         card: other.card,
         count: Math.max(other.count, entry.count),
