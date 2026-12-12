@@ -6,12 +6,12 @@ import type { Finish } from "@/lib/data";
 import { Logo } from "./Logo";
 import { RarityGlyph } from "./RarityGlyph";
 
-const FINISH_LABEL: Record<Finish, string> = { argent: "Argent", or: "Or" };
+const FINISH_LABEL: Record<Finish, string> = { argent: "Argent", or: "Or", diamant: "Diamant" };
 
 /**
  * Une carte à collectionner, qui s'incline en 3D sous la souris avec un reflet holographique.
  * `vitrail` = numéro du vitrail ; `hidden` = face cachée (avant révélation) ;
- * `badge` = « Nouvelle ! » ou « Doublon » à l'ouverture d'un booster ; `finish` = finition argent ou or.
+ * `badge` = « Nouvelle ! » ou « Doublon » à l'ouverture d'un booster ; `finish` = finition argent, or ou diamant.
  */
 export function TradingCard({
   card,

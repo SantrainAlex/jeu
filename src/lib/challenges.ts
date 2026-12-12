@@ -7,10 +7,10 @@
  */
 import type { IconName } from "@/components/Icon";
 import type { Rarity } from "./cards";
-import type { Collection } from "./data";
+import { FINISH_ORDER, type Collection, type Finish } from "./data";
 import type { Reward } from "./quests";
 
-export type ChallengeId = "album" | "argent" | "argent-epique" | "or" | "epique" | "legendaire" | "boosters" | "vitrail";
+export type ChallengeId = "album" | "argent" | "argent-epique" | "or" | "diamant" | "epique" | "legendaire" | "boosters" | "vitrail";
 
 type Tier = { goal: number; reward: Reward };
 type Challenge = {
@@ -24,9 +24,11 @@ type Challenge = {
 
 const t = (goal: number, packs: number, coins = 0): Tier => ({ goal, reward: coins ? { packs, coins } : { packs } });
 const atLeast = (min: Rarity[]) => (c: Collection) => Object.values(c.cards).filter((o) => min.includes(o.card.rarity)).length;
-/** cartes en Argent ou en Or (une carte Or est forcément passée par l'Argent, elle compte encore) */
-const silverOrBetter = (min?: Rarity[]) => (c: Collection) =>
-  Object.values(c.cards).filter((o) => (o.finish === "argent" || o.finish === "or") && (!min || min.includes(o.card.rarity))).length;
+/** cartes au moins dans cette finition (une carte Or est forcément passée par l'Argent, elle compte encore) */
+const finishOrBetter = (f: Finish, min?: Rarity[]) => (c: Collection) =>
+  Object.values(c.cards).filter(
+    (o) => o.finish && FINISH_ORDER.indexOf(o.finish) >= FINISH_ORDER.indexOf(f) && (!min || min.includes(o.card.rarity)),
+  ).length;
 
 export const CHALLENGES: Challenge[] = [
   {
@@ -39,25 +41,33 @@ export const CHALLENGES: Challenge[] = [
   {
     id: "argent",
     icon: "sparkle",
-    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Argent (ou Or)` : "Passe une carte en finition Argent"),
-    measure: silverOrBetter(),
+    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Argent (ou mieux)` : "Passe une carte en finition Argent"),
+    measure: finishOrBetter("argent"),
     tiers: [t(1, 1, 50), t(3, 1, 100), t(5, 2, 150), t(10, 3, 300), t(25, 5, 600), t(50, 8, 1000)],
   },
   {
     id: "argent-epique",
     icon: "star",
     label: (n) =>
-      n > 1 ? `Passe ${n} cartes Épiques ou mieux en finition Argent (ou Or)` : "Passe une carte Épique ou mieux en finition Argent",
-    measure: silverOrBetter(["epique", "legendaire", "mythique"]),
+      n > 1 ? `Passe ${n} cartes Épiques ou mieux en finition Argent (ou mieux)` : "Passe une carte Épique ou mieux en finition Argent",
+    measure: finishOrBetter("argent", ["epique", "legendaire", "mythique"]),
     tiers: [t(1, 1, 100), t(3, 2, 200), t(5, 3, 400), t(10, 5, 800)],
   },
   {
     id: "or",
     icon: "sparkle",
-    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Or` : "Passe une carte en finition Or"),
-    measure: (c) => Object.values(c.cards).filter((o) => o.finish === "or").length,
+    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Or (ou Diamant)` : "Passe une carte en finition Or"),
+    measure: finishOrBetter("or"),
     // une carte Or demande 5 cartes Argent (25 exemplaires) : paliers plus courts et mieux récompensés
     tiers: [t(1, 2, 200), t(3, 3, 400), t(5, 5, 800), t(10, 10, 2000)],
+  },
+  {
+    id: "diamant",
+    icon: "star",
+    label: (n) => (n > 1 ? `Passe ${n} cartes en finition Diamant` : "Passe une carte en finition Diamant"),
+    measure: finishOrBetter("diamant"),
+    // 125 exemplaires d'une même carte : un défi pour les plus acharnés
+    tiers: [t(1, 10, 2000), t(3, 20, 5000)],
   },
   {
     id: "epique",
