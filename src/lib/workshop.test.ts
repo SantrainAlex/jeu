@@ -64,13 +64,18 @@ describe("atelier", () => {
     expect(tradeUp(r.collection, "commune", pool)).toBeNull();
   });
 
-  it("passe une carte en argent (5 exemplaires) puis en or (5 de plus)", () => {
+  it("passe une carte en argent (5 exemplaires) puis en or (5 cartes Argent = 25 exemplaires)", () => {
     let c = withCards([[card(1), 4]]);
     expect(upgrade(c, 1)).toBeNull();
-    c = withCards([[card(1), 10]]);
+    c = withCards([[card(1), 24]]);
     c = upgrade(c, 1)!;
     expect(c.cards[1].finish).toBe("argent");
-    expect(copies(c.cards[1])).toBe(6);
+    expect(copies(c.cards[1])).toBe(20);
+    // il manque 1 exemplaire pour l'Or
+    expect(upgrade(c, 1)).toBeNull();
+    c = withCards([[card(1), 25]]);
+    c = upgrade(c, 1)!;
+    expect(copies(c.cards[1])).toBe(21);
     c = upgrade(c, 1)!;
     expect(c.cards[1].finish).toBe("or");
     expect(copies(c.cards[1])).toBe(1);

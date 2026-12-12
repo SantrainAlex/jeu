@@ -20,6 +20,7 @@ import {
   affordableBoosters,
   CRAFT_PRICE,
   FINISHES,
+  SILVER_FOR_GOLD,
   RECYCLE_VALUE,
   TRADE_UP_COUNT,
   duplicates,
@@ -625,8 +626,9 @@ export default function WorkshopPage() {
         <h2>Finitions argent et or</h2>
         <p className="muted">
           Avec {FINISHES[0].need} exemplaires d&apos;une carte, passe-la en <strong className="silver">Argent</strong> (
-          {FINISHES[0].cost} doublons utilisés). Avec {FINISHES[1].cost} doublons de plus, passe-la en{" "}
-          <strong className="gold-text">Or</strong>, soit {FINISHES[0].need + FINISHES[1].cost} exemplaires au total.
+          {FINISHES[0].cost} doublons utilisés). Pour une carte <strong className="gold-text">Or</strong>, il faut{" "}
+          {SILVER_FOR_GOLD} cartes Argent : ta carte Argent + {FINISHES[1].cost} doublons (l&apos;équivalent de{" "}
+          {SILVER_FOR_GOLD - 1} cartes Argent de plus), soit {SILVER_FOR_GOLD * FINISHES[0].need} exemplaires au total.
         </p>
         {upgradable.length === 0 ? (
           <p className="muted">Aucune carte n&apos;a encore assez d&apos;exemplaires.</p>

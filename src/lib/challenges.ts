@@ -56,7 +56,8 @@ export const CHALLENGES: Challenge[] = [
     icon: "sparkle",
     label: (n) => (n > 1 ? `Passe ${n} cartes en finition Or` : "Passe une carte en finition Or"),
     measure: (c) => Object.values(c.cards).filter((o) => o.finish === "or").length,
-    tiers: [t(1, 1, 100), t(3, 2, 200), t(5, 3, 400), t(10, 5, 600), t(25, 8, 1000)],
+    // une carte Or demande 5 cartes Argent (25 exemplaires) : paliers plus courts et mieux récompensés
+    tiers: [t(1, 2, 200), t(3, 3, 400), t(5, 5, 800), t(10, 10, 2000)],
   },
   {
     id: "epique",
