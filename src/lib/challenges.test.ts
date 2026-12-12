@@ -25,10 +25,10 @@ describe("défis", () => {
     const or = challengeBoard(c).find((x) => x.id === "or")!;
     expect(or).toMatchObject({ goal: 1, progress: 1, done: true, tier: 1 });
     const r = claimChallenge(c, "or")!;
-    expect(r.reward).toEqual({ packs: 1, coins: 100 });
+    expect(r.reward).toEqual({ packs: 2, coins: 200 });
     c = r.collection;
-    expect(c.extraPacks).toBe(1);
-    expect(c.coinsEarned).toBe(100);
+    expect(c.extraPacks).toBe(2);
+    expect(c.coinsEarned).toBe(200);
     // palier 2 : 3 cartes Or, c'est bon aussi
     expect(challengeBoard(c).find((x) => x.id === "or")).toMatchObject({ goal: 3, tier: 2, done: true });
     c = claimChallenge(c, "or")!.collection;
