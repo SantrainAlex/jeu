@@ -8,7 +8,6 @@ import { rarityInfo } from "@/lib/cards";
 import { cloudEnabled, refreshCards, tradesRequest, useCloud } from "@/lib/cloud";
 import { GIFTS_SEEN_KEY } from "@/lib/news";
 import { useStore } from "@/lib/store";
-import { protectedDuplicates } from "@/lib/workshop";
 import { refreshNews } from "@/lib/useCardNews";
 import { GIFT_BLOCKED_TEXT, GIFT_LIMITS, TRADE_LIMITS, USERNAME, giftBlocked, isGift, tradableCards, type TradeItem, type TradeLine, type TradeView, type TradesList } from "@/lib/trades";
 
@@ -144,13 +143,32 @@ export default function TradesPage() {
   }, [cloud.status, lookUp, lookUpGift]);
 
   const mine = useMemo(() => tradableCards(collection), [collection]);
-  // doublons des favoris protégés : pas proposables, on l'explique au joueur
-  const favKept = protectedDuplicates(collection);
-  const favNote = favKept > 0 && (
+  // tes favoris s'échangent aussi : on affiche l'étoile et on demande de confirmer avant qu'ils partent
+  const isMyFav = (id: number) => !!collection.cards[id]?.favorite;
+  const favNames = (lines: { id: number }[]) => lines.filter((l) => isMyFav(l.id)).map((l) => collection.cards[l.id].card.name);
+  const [favAsk, setFavAsk] = useState<{ where: string; names: string[]; go: () => void } | null>(null);
+  /** lance `go` tout de suite, ou d'abord la question « Es-tu sûr ? » si des favoris partent */
+  const confirmFav = (where: string, names: string[], go: () => void) => (names.length ? setFavAsk({ where, names, go }) : go());
+  const favQuestion = (where: string) =>
+    favAsk?.where === where && (
+      <FavConfirm
+        names={favAsk.names}
+        gift={where === "gift"}
+        busy={busy}
+        onYes={() => {
+          const go = favAsk.go;
+          setFavAsk(null);
+          go();
+        }}
+        onNo={() => setFavAsk(null)}
+      />
+    );
+  // la question porte sur les cartes choisies à ce moment-là : si le choix change, on la retire
+  useEffect(() => setFavAsk(null), [give, giftPlayer]);
+  const favNote = mine.some((c) => c.favorite) && (
     <p className="muted small">
-      <span className="fav-star-inline" aria-hidden="true">★</span> Les doublons de tes cartes favorites n&apos;apparaissent pas
-      ici : ils sont protégés. Pour pouvoir les échanger ou les offrir, coche « Autoriser l&apos;utilisation de mes favoris »
-      dans <Link href="/cartes/atelier#favoris">l&apos;atelier</Link>.
+      <span className="fav-star-inline" aria-hidden="true">★</span> = tes cartes favorites. Tu peux les échanger ou les offrir
+      comme les autres : on te demandera de confirmer avant.
     </p>
   );
   const tradableCardsRef = useRef(mine);
@@ -177,7 +195,8 @@ export default function TradesPage() {
     after?.();
   };
 
-  const send = () =>
+  const send = () => player && confirmFav("send", favNames(toLines(give)), sendNow);
+  const sendNow = () =>
     player &&
     act(
       {
@@ -198,7 +217,8 @@ export default function TradesPage() {
       (text) => setSendError(`L'offre n'a pas pu être envoyée : ${text}`),
     );
 
-  const offer = (id: number) =>
+  const offer = (id: number) => giftPlayer && confirmFav("gift", favNames([{ id }]), () => offerNow(id));
+  const offerNow = (id: number) =>
     giftPlayer &&
     act(
       { type: "gift", to: giftPlayer.username, id },
@@ -304,9 +324,15 @@ export default function TradesPage() {
                 <p>
                   <strong>{t.other}</strong> te propose <span className="muted small">· jusqu&apos;au {dateFr(t.expiresAt)}</span>
                 </p>
-                <OfferSides youGive={t.want} youGet={t.give} isNew={(id) => !collection.cards[id]} />
+                <OfferSides youGive={t.want} youGet={t.give} isNew={(id) => !collection.cards[id]} isFav={isMyFav} />
+                {favQuestion(t.id)}
                 <div className="row-actions">
-                  <button type="button" className="button" disabled={busy} onClick={() => act({ type: "accept", id: t.id })}>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => confirmFav(t.id, favNames(t.want), () => act({ type: "accept", id: t.id }))}
+                  >
                     Accepter
                   </button>
                   <button type="button" className="button ghost" disabled={busy} onClick={() => act({ type: "refuse", id: t.id })}>
@@ -366,6 +392,7 @@ export default function TradesPage() {
             {giftPlayer && (
               <>
                 <h3 className="gift-title">Quelle carte offrir à {giftPlayer.username} ?</h3>
+                {favQuestion("gift")}
                 {mine.length === 0 ? (
                   <p className="muted">Tu n&apos;as pas encore de doublon à offrir. Ouvre des boosters pour en avoir !</p>
                 ) : (
@@ -432,6 +459,8 @@ export default function TradesPage() {
                 missingLabel={`Nouvelle pour ${player.username}`}
                 ownedLabel="Il l'a déjà"
                 onlyMissingLabel={`Seulement celles que ${player.username} n'a pas`}
+                favLabel="Ta carte favorite"
+                onlyFavLabel="Mes favoris"
               />
               <Picker
                 title={`Tu veux (cartes de ${player.username})`}
@@ -442,12 +471,15 @@ export default function TradesPage() {
                 markMissing={(id) => !collection.cards[id]}
                 missingLabel="Nouvelle pour toi"
                 onlyMissingLabel="Seulement celles que je n'ai pas"
+                favLabel={`${player.username} a mis cette carte en favori`}
+                onlyFavLabel={`Favoris de ${player.username}`}
               />
             </div>
             <p className="muted small">
               Jusqu&apos;à {TRADE_LIMITS.cardsPerSide} cartes différentes et {TRADE_LIMITS.copiesPerSide} exemplaires de chaque côté. Sans
               réponse, l&apos;offre expire au bout de {TRADE_LIMITS.expireDays} jours.
             </p>
+            {favQuestion("send")}
             <button type="button" className="button" disabled={!canSend} onClick={send}>
               Envoyer l&apos;offre à {player.username} ({total(give)} contre {total(want)})
             </button>
@@ -517,7 +549,7 @@ export default function TradesPage() {
  * isNew : pour « Tu reçois », dit si la carte manque encore à ton album (badge « Nouvelle pour toi » ou « Tu l'as déjà »).
  * giftBadge : pour un cadeau reçu, dit si la carte était nouvelle au moment où on te l'a offerte (« Nouvelle » ou « Doublon »).
  */
-function Items({ items, isNew, giftBadge }: { items: TradeItem[]; isNew?: (id: number) => boolean; giftBadge?: boolean }) {
+function Items({ items, isNew, giftBadge, isFav }: { items: TradeItem[]; isNew?: (id: number) => boolean; giftBadge?: boolean; isFav?: (id: number) => boolean }) {
   return (
     <ul className="trade-items">
       {items.map((it) => {
@@ -528,7 +560,10 @@ function Items({ items, isNew, giftBadge }: { items: TradeItem[]; isNew?: (id: n
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {art ? <img src={art} alt="" loading="lazy" /> : <span className="trade-noart" />}
             <span className="trade-item-name">
-              {it.card.name}
+              <span>
+                {isFav?.(it.id) && <FavStar title="Ta carte favorite" />}
+                {it.card.name}
+              </span>
               <span className="muted small">
                 <span className="dot" style={{ background: r.color }} /> {r.label}
                 {it.n > 1 ? ` · ×${it.n}` : ""}
@@ -544,12 +579,12 @@ function Items({ items, isNew, giftBadge }: { items: TradeItem[]; isNew?: (id: n
   );
 }
 
-function OfferSides({ youGive, youGet, isNew }: { youGive: TradeItem[]; youGet: TradeItem[]; isNew?: (id: number) => boolean }) {
+function OfferSides({ youGive, youGet, isNew, isFav }: { youGive: TradeItem[]; youGet: TradeItem[]; isNew?: (id: number) => boolean; isFav?: (id: number) => boolean }) {
   return (
     <div className="trade-sides">
       <div>
         <p className="muted small">Tu donnes</p>
-        <Items items={youGive} />
+        <Items items={youGive} isFav={isFav} />
       </div>
       <span className="trade-arrow" aria-hidden="true">⇄</span>
       <div>
@@ -570,6 +605,8 @@ function Picker({
   missingLabel,
   ownedLabel,
   onlyMissingLabel,
+  favLabel,
+  onlyFavLabel,
 }: {
   title: string;
   empty: string;
@@ -583,13 +620,23 @@ function Picker({
   ownedLabel?: string;
   /** texte du bouton qui ne garde que les cartes signalées « nouvelles » (sinon pas de bouton) */
   onlyMissingLabel?: string;
+  /** bulle de l'étoile sur les cartes favorites du joueur qui les possède */
+  favLabel?: string;
+  /** texte du bouton qui ne garde que les favoris (affiché s'il y en a) */
+  onlyFavLabel?: string;
 }) {
   const [q, setQ] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [onlyFav, setOnlyFav] = useState(false);
   const missingCount = markMissing ? cards.filter((c) => markMissing(c.id)).length : 0;
+  const favCount = cards.filter((c) => c.favorite).length;
   const filterOn = onlyMissing && !!markMissing;
+  const favOn = onlyFav && favCount > 0;
   const shown = cards.filter(
-    (c) => (q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase())) && (!filterOn || markMissing!(c.id)),
+    (c) =>
+      (q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase())) &&
+      (!filterOn || markMissing!(c.id)) &&
+      (!favOn || c.favorite),
   );
   const kinds = Object.values(picked).filter((n) => n > 0).length;
   const full = total(picked) >= TRADE_LIMITS.copiesPerSide;
@@ -609,7 +656,7 @@ function Picker({
         <p className="muted">{empty}</p>
       ) : (
         <>
-          {(cards.length > 8 || (markMissing && onlyMissingLabel)) && (
+          {(cards.length > 8 || (markMissing && onlyMissingLabel) || (onlyFavLabel && favCount > 0)) && (
             <div className="gift-filters">
               {cards.length > 8 && (
                 <input className="search-input" type="search" placeholder="Filtrer…" aria-label={`Filtrer : ${title}`} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -617,6 +664,11 @@ function Picker({
               {markMissing && onlyMissingLabel && (
                 <button type="button" className={`chip${filterOn ? " active" : ""}`} aria-pressed={filterOn} onClick={() => setOnlyMissing(!onlyMissing)}>
                   {onlyMissingLabel} <span className="chip-count">{missingCount}</span>
+                </button>
+              )}
+              {onlyFavLabel && favCount > 0 && (
+                <button type="button" className={`chip${favOn ? " active" : ""}`} aria-pressed={favOn} onClick={() => setOnlyFav(!onlyFav)}>
+                  <span className="fav-star-inline" aria-hidden="true">★</span> {onlyFavLabel} <span className="chip-count">{favCount}</span>
                 </button>
               )}
             </div>
@@ -630,6 +682,7 @@ function Picker({
                 <li key={c.id} className={n ? "picked" : undefined}>
                   <span className="dot" style={{ background: r.color }} />
                   <span className="craft-name">
+                    {c.favorite && <FavStar title={favLabel ?? "Carte favorite"} />}
                     {c.card.name}
                     {markMissing &&
                       (markMissing(c.id) ? (
@@ -698,6 +751,7 @@ function GiftPicker({
             <li key={c.id}>
               <span className="dot" style={{ background: r.color }} />
               <span className="craft-name">
+                {c.favorite && <FavStar title="Ta carte favorite" />}
                 {c.card.name}
                 <span className="muted small"> · {r.label}</span>
                 {isNewForThem &&
@@ -713,6 +767,43 @@ function GiftPicker({
         {shown.length === 0 && <li className="muted small">Aucune carte ne correspond.</li>}
         {shown.length > 60 && <li className="muted small">… et {shown.length - 60} autres : filtre par nom.</li>}
       </ul>
+    </div>
+  );
+}
+
+/** Petite étoile jaune devant le nom d'une carte favorite. */
+function FavStar({ title }: { title: string }) {
+  return (
+    <span className="fav-star-inline fav-mark" title={title} aria-label={`${title} :`} role="img">
+      ★
+    </span>
+  );
+}
+
+/** « Es-tu sûr de vouloir échanger tes favoris ? » avant qu'une carte favorite parte. */
+function FavConfirm({ names, gift, busy, onYes, onNo }: { names: string[]; gift?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
+  const one = names.length === 1;
+  const verb = gift ? "offrir" : "échanger";
+  return (
+    <div className="notice fav-confirm" role="alertdialog" aria-label={gift ? "Confirmer le cadeau d'un favori" : "Confirmer l'échange de favoris"}>
+      <p>
+        <span className="fav-star-inline" aria-hidden="true">★</span> Es-tu sûr de vouloir {verb} {one ? "ton favori" : "tes favoris"}{" "}
+        {names.map((n, i) => (
+          <span key={n}>
+            {i > 0 && (i === names.length - 1 ? " et " : ", ")}
+            <strong>{n}</strong>
+          </span>
+        ))}{" "}
+        ? Tu gardes toujours ton dernier exemplaire.
+      </p>
+      <div className="row-actions">
+        <button type="button" className="button" disabled={busy} onClick={onYes}>
+          {gift ? "Oui, je l'offre" : `Oui, ${one ? "je l'échange" : "je les échange"}`}
+        </button>
+        <button type="button" className="button ghost" onClick={onNo}>
+          Non, je garde
+        </button>
+      </div>
     </div>
   );
 }

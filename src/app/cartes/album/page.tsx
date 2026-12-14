@@ -120,7 +120,7 @@ export default function AlbumPage() {
         <span className="fav-star-inline" aria-hidden="true">★</span> Touche l&apos;étoile d&apos;une carte pour la mettre en
         favori.{" "}
         {favProtected
-          ? "Tes favoris sont protégés : leurs doublons ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau."
+          ? "Tes favoris sont protégés dans l'atelier : leurs doublons ne sont jamais recyclés ni utilisés pour monter en rareté. Tu peux les échanger, après confirmation."
           : "Attention : tu as autorisé l'utilisation de tes favoris, leurs doublons peuvent partir comme les autres."}{" "}
         <Link href="/cartes/atelier#favoris">Régler dans l&apos;atelier</Link>
       </p>

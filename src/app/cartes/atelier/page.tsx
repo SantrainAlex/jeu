@@ -210,7 +210,7 @@ export default function WorkshopPage() {
               const on = e.target.checked;
               act({ type: "favoritesTradable", on }, () =>
                 on
-                  ? "C'est noté : les doublons de tes favoris peuvent maintenant être recyclés, utilisés pour monter en rareté, échangés ou offerts."
+                  ? "C'est noté : les doublons de tes favoris peuvent maintenant être recyclés ou utilisés pour monter en rareté."
                   : "C'est noté : tes favoris sont de nouveau protégés.",
               );
             }}
@@ -218,17 +218,17 @@ export default function WorkshopPage() {
           <span>
             <strong>Autoriser l&apos;utilisation de mes favoris</strong>
             <span className="muted small" style={{ display: "block" }}>
-              Coche cette case si tu acceptes que les doublons de tes favoris partent comme les autres.
+              Coche cette case si tu acceptes que l&apos;atelier utilise les doublons de tes favoris comme les autres.
             </span>
           </span>
         </label>
         <p className="notice" role="status">
           {favTradable
-            ? "⚠️ Protection désactivée : les doublons de tes favoris peuvent être recyclés, utilisés pour monter en rareté, proposés en échange ou offerts en cadeau. Ton dernier exemplaire reste toujours à toi."
+            ? "⚠️ Protection désactivée : les doublons de tes favoris peuvent être recyclés ou utilisés pour monter en rareté. Ton dernier exemplaire reste toujours à toi."
             : favKept > 0
-              ? `🔒 Favoris protégés : ${plural(favKept, "doublon")} de tes favoris ${favKept > 1 ? "restent" : "reste"} dans ton album. Ils ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau.`
-              : "🔒 Favoris protégés : leurs doublons ne sont jamais recyclés, ni utilisés pour monter en rareté, ni proposés en échange ou en cadeau."}{" "}
-          Les finitions argent et or restent possibles sur tes favoris.
+              ? `🔒 Favoris protégés : ${plural(favKept, "doublon")} de tes favoris ${favKept > 1 ? "restent" : "reste"} dans ton album. Ils ne sont jamais recyclés ni utilisés pour monter en rareté.`
+              : "🔒 Favoris protégés : leurs doublons ne sont jamais recyclés ni utilisés pour monter en rareté."}{" "}
+          Les finitions restent possibles sur tes favoris. Dans les échanges, tes favoris sont marqués d&apos;une étoile ★ et on te demande de confirmer avant qu&apos;ils partent.
         </p>
       </section>
 
