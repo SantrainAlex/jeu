@@ -245,7 +245,11 @@ export async function playerCards(sb: SupabaseClient, me: string, name: string) 
   const newForThem = tradableCards(mine.collection)
     .map((c) => c.id)
     .filter((id) => !collection.cards[id]);
-  return { username: p.username, cards: tradableCards(collection), newForThem };
+  // parmi TES doublons, ceux que ce joueur a mis en favori (il les aime : de bonnes cartes à lui proposer)
+  const favForThem = tradableCards(mine.collection)
+    .map((c) => c.id)
+    .filter((id) => !!collection.cards[id]?.favorite);
+  return { username: p.username, cards: tradableCards(collection), newForThem, favForThem };
 }
 
 /**
