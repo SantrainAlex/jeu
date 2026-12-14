@@ -1591,3 +1591,12 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .fav-star-inline { color: var(--gg); }
 .fav-settings { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.75rem 0; cursor: pointer; }
 .fav-settings input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; flex: none; accent-color: var(--raid); }
+
+/* échanges : les noms longs passent à la ligne (plus de « … »), étoile des favoris, question avant d'échanger un favori */
+.trade-pick-list .craft-name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+@media (max-width: 560px) { .trade-pick-list li { gap: 0.35rem; padding: 0.45rem 0.4rem; } .trade-pick-list .stepper { gap: 0.2rem; } .trade-pick-list .stepper .button { min-width: 1.8rem; padding: 0.15rem 0.4rem; } }
+.trade-pick-list .badge-new { display: inline-block; white-space: normal; }
+.trade-pick-list .mono { flex: none; }
+.fav-mark { margin-right: 0.3rem; }
+.fav-confirm p { margin: 0 0 0.5rem; }
+.fav-confirm .row-actions { margin: 0; }

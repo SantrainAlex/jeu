@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Card, Rarity } from "./cards";
 import { EMPTY_COLLECTION, copies, type Collection } from "./data";
 import { applyFavorite, parseAction } from "./cardRules";
-import { applyTrade, itemsFrom, protectedFavorite, tradableCards } from "./trades";
+import { applyTrade, itemsFrom, tradableCards } from "./trades";
 import { unifyWithPool } from "./sameGame";
 import {
   protectedDuplicates,
@@ -70,16 +70,19 @@ describe("cartes favorites", () => {
     expect(upgrade(c, 1)?.cards[1].finish).toBe("argent");
   });
 
-  it("un favori protégé ne peut être ni proposé ni demandé en échange", () => {
+  it("un favori peut être échangé (avec son étoile), même protégé dans l'atelier", () => {
     const me = withCards([[card(1), 3, true], [card(2), 2]]);
     const other = withCards([[card(3), 2]]);
-    expect(tradableCards(me).map((t) => t.id)).toEqual([2]);
-    expect(itemsFrom(me, [{ id: 1, n: 1 }])).toBeNull();
-    expect(protectedFavorite(me, [{ id: 1, n: 1 }])).toBe("Jeu 1");
-    expect(protectedFavorite(me, [{ id: 2, n: 1 }])).toBeNull();
-    expect(applyTrade(other, me, { give: [{ id: 3, n: 1 }], want: [{ id: 1, n: 1 }] })).toBeNull();
-    const open = setFavoritesTradable(me, true);
-    expect(applyTrade(other, open, { give: [{ id: 3, n: 1 }], want: [{ id: 1, n: 1 }] })).not.toBeNull();
+    const list = tradableCards(me);
+    expect(list.map((t) => [t.id, t.n, !!t.favorite])).toEqual([[1, 2, true], [2, 1, false]]);
+    // l'offre enregistrée ne garde pas l'étoile
+    expect(itemsFrom(me, [{ id: 1, n: 1 }])).toEqual([{ id: 1, n: 1, card: card(1) }]);
+    expect(itemsFrom(me, [{ id: 1, n: 3 }])).toBeNull();
+    const done = applyTrade(other, me, { give: [{ id: 3, n: 1 }], want: [{ id: 1, n: 1 }] })!;
+    expect(copies(done.to.cards[1])).toBe(2);
+    expect(done.to.cards[1].favorite).toBe(true);
+    // l'atelier, lui, garde la protection
+    expect(recycleOne(me, 1)).toBeNull();
   });
 
   it("garde l'étoile quand on range l'album (même jeu sous deux numéros)", () => {
