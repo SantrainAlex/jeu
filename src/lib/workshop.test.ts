@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Rarity } from "./cards";
 import { EMPTY_COLLECTION, coins, copies, type Collection } from "./data";
-import { BOOSTER_PRICE, CRAFT_PRICE, craftPrice, MAX_BUY, affordableBoosters, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
+import { BOOSTER_PRICE, CRAFT_PRICE, MAX_CRAFT, affordableCrafts, craftPrice, MAX_BUY, affordableBoosters, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
 
 const card = (id: number, rarity: Rarity = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, released: null, rarity });
 
@@ -49,6 +49,21 @@ describe("atelier", () => {
     const after = craft(rich, card(5, "rare"))!;
     expect(coins(after)).toBe(0);
     expect(copies(after.cards[5])).toBe(1);
+  });
+
+  it("fabrique plusieurs exemplaires d'un coup, en payant chacun", () => {
+    const c = withCards([], { coinsEarned: CRAFT_PRICE.rare * 3 + 10 });
+    expect(craft(c, card(5, "rare"), undefined, 4)).toBeNull(); // pas assez pour 4
+    expect(craft(c, card(5, "rare"), undefined, 0)).toBeNull();
+    expect(craft(c, card(5, "rare"), undefined, MAX_CRAFT + 1)).toBeNull();
+    const after = craft(c, card(5, "rare"), undefined, 3)!;
+    expect(copies(after.cards[5])).toBe(3);
+    expect(coins(after)).toBe(10);
+    // sur une carte déjà possédée : les exemplaires s'ajoutent
+    const again = craft({ ...after, coinsEarned: after.coinsEarned + CRAFT_PRICE.rare * 2 }, card(5, "rare"), undefined, 2)!;
+    expect(copies(again.cards[5])).toBe(5);
+    expect(affordableCrafts(CRAFT_PRICE.rare * 3 + 10, CRAFT_PRICE.rare)).toBe(3);
+    expect(affordableCrafts(1e9, 40)).toBe(MAX_CRAFT);
   });
 
   it("fabrique un doublon d'une carte déjà possédée, au prix de la rareté de ton exemplaire", () => {

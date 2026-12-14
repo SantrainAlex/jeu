@@ -223,10 +223,21 @@ export function craftPrice(c: Collection, card: Card) {
   return CRAFT_PRICE[prev ? bestRarity(prev.card.rarity, card.rarity) : card.rarity];
 }
 
-export function craft(c: Collection, card: Card, now = new Date().toISOString()): Collection | null {
-  const price = craftPrice(c, card);
+/** Nombre maximum d'exemplaires fabriqués en une fois. */
+export const MAX_CRAFT = 50;
+
+/** Combien d'exemplaires on peut fabriquer avec ce nombre de pièces (au plus MAX_CRAFT d'un coup). */
+export const affordableCrafts = (wallet: number, price: number): number =>
+  price > 0 ? Math.min(MAX_CRAFT, Math.floor(Math.max(0, wallet) / price)) : 0;
+
+/** Fabrique `count` exemplaires de `card` (1 par défaut) : le prix est payé pour chacun. */
+export function craft(c: Collection, card: Card, now = new Date().toISOString(), count = 1): Collection | null {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_CRAFT) return null;
+  const price = craftPrice(c, card) * count;
   if (coins(c) < price) return null;
-  return { ...receive(c, card, now), coinsSpent: c.coinsSpent + price };
+  let next = receive(c, card, now);
+  if (count > 1) next = { ...next, cards: { ...next.cards, [card.id]: { ...next.cards[card.id], count: next.cards[card.id].count + count - 1 } } };
+  return { ...next, coinsSpent: c.coinsSpent + price };
 }
 
 // ---------- Échange de rareté ----------

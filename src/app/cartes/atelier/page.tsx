@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
 import { BuyBoosters } from "@/components/BuyBoosters";
+import { CraftButton } from "@/components/CraftButton";
 import { fold } from "@/lib/fold";
 import { DuplicatePicker, DuplicateSearch, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
 import { TradingCard } from "@/components/TradingCard";
@@ -622,19 +623,23 @@ export default function WorkshopPage() {
                       </>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    className="button ghost"
-                    disabled={busy || wallet < price}
-                    onClick={() =>
-                      act({ type: "craft", id: c.id }, () => {
-                        viewer.open({ card: c, title: o ? "Exemplaire fabriqué !" : "Carte fabriquée !", reveal: true });
+                  <CraftButton
+                    name={c.name}
+                    price={price}
+                    wallet={wallet}
+                    disabled={busy}
+                    onCraft={(count) =>
+                      act({ type: "craft", id: c.id, count }, () => {
+                        viewer.open({
+                          card: c,
+                          title: count > 1 ? `${count} exemplaires fabriqués !` : o ? "Exemplaire fabriqué !" : "Carte fabriquée !",
+                          reveal: true,
+                        });
+                        if (count > 1) return `${count} exemplaires de ${c.name} fabriqués !`;
                         return o ? `Un exemplaire de plus de ${c.name} !` : `${c.name} a rejoint ton album !`;
                       })
                     }
-                  >
-                    Fabriquer · <span className="mono">{n(price)}</span>
-                  </button>
+                  />
                 </li>
               );
             })}
