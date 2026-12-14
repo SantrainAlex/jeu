@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Rarity } from "./cards";
 import { EMPTY_COLLECTION, coins, copies, type Collection } from "./data";
-import { BOOSTER_PRICE, CRAFT_PRICE, MAX_BUY, affordableBoosters, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
+import { BOOSTER_PRICE, CRAFT_PRICE, craftPrice, MAX_BUY, affordableBoosters, RECYCLE_VALUE, buyBooster, craft, recycleAll, recycleOne, recyclePreview, recycleSome, tradeUp, upgrade } from "./workshop";
 
 const card = (id: number, rarity: Rarity = "commune"): Card => ({ id, name: `Jeu ${id}`, image: null, released: null, rarity });
 
@@ -49,6 +49,18 @@ describe("atelier", () => {
     const after = craft(rich, card(5, "rare"))!;
     expect(coins(after)).toBe(0);
     expect(copies(after.cards[5])).toBe(1);
+  });
+
+  it("fabrique un doublon d'une carte déjà possédée, au prix de la rareté de ton exemplaire", () => {
+    const c = withCards([[card(5, "epique"), 2]], { coinsEarned: 1e6 });
+    // le catalogue l'a fait redescendre en rare : on paie quand même le prix épique (sinon on gagnerait au recyclage)
+    expect(craftPrice(c, card(5, "rare"))).toBe(CRAFT_PRICE.epique);
+    const after = craft(c, card(5, "rare"))!;
+    expect(copies(after.cards[5])).toBe(3);
+    expect(after.cards[5].card.rarity).toBe("epique");
+    expect(after.coinsSpent).toBe(CRAFT_PRICE.epique);
+    // carte remontée en légendaire dans le catalogue : prix légendaire
+    expect(craftPrice(c, card(5, "legendaire"))).toBe(CRAFT_PRICE.legendaire);
   });
 
   it("échange 5 doublons contre une carte de la rareté au-dessus, les plus nombreux d'abord", () => {
