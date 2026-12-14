@@ -30,7 +30,11 @@ describe("parseAction (demandes venues du navigateur)", () => {
     expect(parseAction({ type: "buyBooster", count: 1.5 })).toBeNull();
     expect(parseAction({ type: "buyBooster", count: "3" })).toBeNull();
     expect(parseAction({ type: "buyBooster", count: 10000 })).toBeNull();
-    expect(parseAction({ type: "craft", id: 3, card: card(3, "commune") })).toEqual({ type: "craft", id: 3 });
+    expect(parseAction({ type: "craft", id: 3, card: card(3, "commune") })).toEqual({ type: "craft", id: 3, count: 1 });
+    expect(parseAction({ type: "craft", id: 3, count: 4 })).toEqual({ type: "craft", id: 3, count: 4 });
+    expect(parseAction({ type: "craft", id: 3, count: 0 })).toBeNull();
+    expect(parseAction({ type: "craft", id: 3, count: 51 })).toBeNull();
+    expect(parseAction({ type: "craft", id: 3, count: 1.5 })).toBeNull();
   });
   it("vérifie les doublons choisis", () => {
     expect(parseAction({ type: "recycleSome", picks: [{ id: 1, n: 2, coins: 999 }] })).toEqual({ type: "recycleSome", picks: [{ id: 1, n: 2 }] });
@@ -64,8 +68,8 @@ describe("applyWorkshop", () => {
     const pool = [card(5, "mythique")];
     const rich = { ...EMPTY_COLLECTION, coinsEarned: 100 };
     // une mythique coûte 16 000 pièces : impossible avec 100, même si un tricheur prétend qu'elle est commune
-    expect(applyWorkshop(rich, { type: "craft", id: 5 }, pool)).toBeNull();
-    expect(applyWorkshop({ ...rich, coinsEarned: 1e9 }, { type: "craft", id: 404 }, pool)).toBeNull();
+    expect(applyWorkshop(rich, { type: "craft", id: 5, count: 1 }, pool)).toBeNull();
+    expect(applyWorkshop({ ...rich, coinsEarned: 1e9 }, { type: "craft", id: 404, count: 1 }, pool)).toBeNull();
   });
   it("refuse de recycler quand il n'y a pas de doublon", () => {
     const c = { ...EMPTY_COLLECTION, cards: { 1: { card: card(1), count: 1, firstAt: "x" } } };

@@ -8,7 +8,7 @@ import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
-import { MAX_BUY, MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, setFavorite, setFavoritesTradable, tradeUp, upgrade, type Pick } from "./workshop";
+import { MAX_BUY, MAX_CRAFT, MAX_PICKS, buyBooster, craft, recycleAll, recycleOne, recycleSome, setFavorite, setFavoritesTradable, tradeUp, upgrade, type Pick } from "./workshop";
 
 export type CardAction =
   | { type: "booster" }
@@ -17,7 +17,8 @@ export type CardAction =
   | { type: "recycleAll"; keep: number; rarities?: Rarity[] }
   | { type: "recycleOne"; id: number }
   | { type: "recycleSome"; picks: Pick[] }
-  | { type: "craft"; id: number }
+  /** count : nombre d'exemplaires fabriqués d'un coup (1 par défaut) */
+  | { type: "craft"; id: number; count: number }
   | { type: "tradeUp"; rarity: Rarity; picks?: Pick[] }
   | { type: "upgrade"; id: number }
   | { type: "claimQuest"; id: QuestId; period: Period }
@@ -103,8 +104,12 @@ export function parseAction(raw: unknown): CardAction | null {
         return null;
       return { type: "recycleAll", keep: a.keep, rarities: list as Rarity[] };
     }
-    case "recycleOne":
     case "craft":
+      if (!isId(a.id)) return null;
+      // sans quantité précisée : un seul exemplaire
+      if (a.count === undefined) return { type: "craft", id: a.id, count: 1 };
+      return isId(a.count) && a.count >= 1 && a.count <= MAX_CRAFT ? { type: "craft", id: a.id, count: a.count } : null;
+    case "recycleOne":
     case "upgrade":
       return isId(a.id) ? { type: a.type, id: a.id } : null;
     case "claimQuest":
@@ -242,7 +247,7 @@ function workshopStep(c: Collection, action: WorkshopAction, pool: Card[], rando
     case "craft": {
       const card = pool.find((p) => p.id === action.id);
       if (!card) return null;
-      const next = craft(c, card);
+      const next = craft(c, card, undefined, action.count);
       return next && { collection: next, card };
     }
     case "tradeUp":
