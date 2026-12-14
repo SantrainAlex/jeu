@@ -477,6 +477,9 @@ export default function TradesPage() {
                 onlyMissingLabel="Seulement celles que je n'ai pas"
                 favLabel={`${player.username} a mis cette carte en favori`}
                 onlyFavLabel={`Favoris de ${player.username}`}
+                theirFav={isMyFav}
+                theirFavLabel="Dans mes favoris"
+                theirFavChip="Mes favoris"
               />
             </div>
             <p className="muted small">
@@ -631,7 +634,7 @@ function Picker({
   favLabel?: string;
   /** texte du bouton qui ne garde que les favoris (affiché s'il y en a) */
   onlyFavLabel?: string;
-  /** tes cartes que l'autre joueur a mises en favori (badge + filtre) */
+  /** cartes favorites de celui qui les reçoit (tes doublons qu'il aime, ou ses cartes que tu aimes) : badge + filtre */
   theirFav?: (id: number) => boolean;
   theirFavLabel?: string;
   /** texte du bouton-filtre de ces cartes */
