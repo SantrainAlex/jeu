@@ -675,7 +675,7 @@ function Picker({
         <p className="muted">{empty}</p>
       ) : (
         <>
-          {(cards.length > 8 || (markMissing && onlyMissingLabel) || (onlyFavLabel && favCount > 0) || theirFavCount > 0) && (
+          {(cards.length > 8 || (markMissing && onlyMissingLabel) || !!onlyFavLabel || !!theirFav) && (
             <div className="gift-filters">
               {cards.length > 8 && (
                 <input className="search-input" type="search" placeholder="Filtrer…" aria-label={`Filtrer : ${title}`} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -685,13 +685,28 @@ function Picker({
                   {onlyMissingLabel} <span className="chip-count">{missingCount}</span>
                 </button>
               )}
-              {onlyFavLabel && favCount > 0 && (
-                <button type="button" className={`chip${favOn ? " active" : ""}`} aria-pressed={favOn} onClick={() => setOnlyFav(!onlyFav)}>
+              {/* toujours affichés, même à 0, pour qu'on sache que le filtre existe */}
+              {onlyFavLabel && (
+                <button
+                  type="button"
+                  className={`chip${favOn ? " active" : ""}`}
+                  aria-pressed={favOn}
+                  disabled={favCount === 0}
+                  title={favCount === 0 ? "Aucune de ces cartes n'est en favori" : undefined}
+                  onClick={() => setOnlyFav(!onlyFav)}
+                >
                   <span className="fav-star-inline" aria-hidden="true">★</span> {onlyFavLabel} <span className="chip-count">{favCount}</span>
                 </button>
               )}
-              {theirFavCount > 0 && (
-                <button type="button" className={`chip${theirFavOn ? " active" : ""}`} aria-pressed={theirFavOn} onClick={() => setOnlyTheirFav(!onlyTheirFav)}>
+              {theirFav && (
+                <button
+                  type="button"
+                  className={`chip${theirFavOn ? " active" : ""}`}
+                  aria-pressed={theirFavOn}
+                  disabled={theirFavCount === 0}
+                  title={theirFavCount === 0 ? "Aucune de ces cartes n'est en favori" : undefined}
+                  onClick={() => setOnlyTheirFav(!onlyTheirFav)}
+                >
                   <span className="fav-star-inline" aria-hidden="true">★</span> {theirFavChip ?? theirFavLabel} <span className="chip-count">{theirFavCount}</span>
                 </button>
               )}
