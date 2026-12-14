@@ -9,7 +9,7 @@ import { BuyBoosters } from "@/components/BuyBoosters";
 import { fold } from "@/lib/fold";
 import { DuplicatePicker, DuplicateSearch, pickList, pickTotal, type Picks } from "@/components/DuplicatePicker";
 import { TradingCard } from "@/components/TradingCard";
-import { RARITIES, rarityInfo, withPoolArt, type Card, type Rarity } from "@/lib/cards";
+import { RARITIES, bestRarity, rarityInfo, withPoolArt, type Card, type Rarity } from "@/lib/cards";
 import { coins, copies } from "@/lib/data";
 import { runCardAction } from "@/lib/cardClient";
 import type { CardAction, CardActionResult } from "@/lib/cardRules";
@@ -19,6 +19,7 @@ import {
   BOOSTER_PRICE,
   affordableBoosters,
   CRAFT_PRICE,
+  craftPrice,
   FINISHES,
   SILVER_FOR_GOLD,
   RECYCLE_VALUE,
@@ -31,6 +32,13 @@ import {
   recyclePreview,
   tradeUpAvailable,
 } from "@/lib/workshop";
+
+type CraftFilter = "new" | "owned" | "all";
+const CRAFT_FILTERS: { id: CraftFilter; label: string }[] = [
+  { id: "new", label: "Nouvelles" },
+  { id: "owned", label: "Déjà possédées" },
+  { id: "all", label: "Toutes" },
+];
 
 const KEEP_OPTIONS = [
   { keep: 1, label: "1 exemplaire", hint: "Tous les doublons sont recyclés." },
@@ -52,6 +60,7 @@ export default function WorkshopPage() {
   const [gift, setGift] = useState<Card | null>(null);
   const [query, setQuery] = useState("");
   const [craftRarity, setCraftRarity] = useState<Rarity | null>(null);
+  const [craftOwned, setCraftOwned] = useState<CraftFilter>("new");
   // « Je choisis » : le joueur décide lui-même quels doublons partent
   const [recycleMode, setRecycleMode] = useState<"auto" | "choose">("auto");
   const [recyclePicks, setRecyclePicks] = useState<Picks>({});
@@ -89,17 +98,25 @@ export default function WorkshopPage() {
   const favKept = protectedDuplicates(collection);
   const favTradable = !!collection.favoritesTradable;
 
-  const missing = useMemo(() => {
+  const craftable = useMemo(() => {
     if (!pool) return [];
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     if (q.length < 2 && !craftRarity) return [];
-    return pool.filter(
-      (c) =>
-        !collection.cards[c.id] &&
-        (!craftRarity || c.rarity === craftRarity) &&
-        (q.length < 2 || c.name.toLowerCase().includes(q)),
-    );
-  }, [pool, query, craftRarity, collection.cards]);
+    return pool
+      .map((c) => {
+        const o = collection.cards[c.id];
+        // une carte possédée garde sa rareté d'origine (jamais plus basse que celle du catalogue)
+        return o ? { ...c, rarity: bestRarity(o.card.rarity, c.rarity) } : c;
+      })
+      .filter((c) => {
+        const has = !!collection.cards[c.id];
+        return (
+          (craftOwned === "all" || (craftOwned === "owned") === has) &&
+          (!craftRarity || c.rarity === craftRarity) &&
+          (q.length < 2 || fold(c.name).includes(q))
+        );
+      });
+  }, [pool, query, craftRarity, craftOwned, collection.cards]);
 
   const upgradable = owned
     .map((o) => ({ o, f: nextFinish(o) }))
@@ -530,7 +547,23 @@ export default function WorkshopPage() {
       {/* ---------- Fabriquer ---------- */}
       <section className="panel">
         <h2>Fabriquer une carte</h2>
-        <p className="muted">Choisis une carte qui te manque et fabrique-la avec tes pièces.</p>
+        <p className="muted">
+          Fabrique avec tes pièces une carte qui te manque, ou un exemplaire de plus d&apos;une carte que tu as déjà pour
+          monter sa finition (5 exemplaires = 1 Argent).
+        </p>
+        <div className="sorts" role="group" aria-label="Quelles cartes afficher">
+          {CRAFT_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={craftOwned === f.id ? "chip active" : "chip"}
+              aria-pressed={craftOwned === f.id}
+              onClick={() => setCraftOwned(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
         <div className="sorts">
           {[...RARITIES].reverse().map((r) => (
             <button
@@ -556,27 +589,47 @@ export default function WorkshopPage() {
         {!pool ? (
           <p className="muted">Chargement des cartes…</p>
         ) : query.trim().length < 2 && !craftRarity ? (
-          <p className="muted small">Tape au moins 2 lettres ou choisis une rareté pour voir les cartes qui te manquent.</p>
-        ) : missing.length === 0 ? (
-          <p className="muted">Aucune carte manquante ne correspond.</p>
+          <p className="muted small">
+            Tape au moins 2 lettres ou choisis une rareté pour voir les cartes
+            {craftOwned === "new" ? " qui te manquent" : craftOwned === "owned" ? " que tu as déjà" : ""}.
+          </p>
+        ) : craftable.length === 0 ? (
+          <p className="muted">
+            {craftOwned === "new"
+              ? "Aucune carte manquante ne correspond."
+              : craftOwned === "owned"
+                ? "Aucune carte que tu as déjà ne correspond."
+                : "Aucune carte ne correspond."}
+          </p>
         ) : (
           <ul className="craft-list">
-            {missing.slice(0, 30).map((c) => {
-              const price = CRAFT_PRICE[c.rarity];
+            {craftable.slice(0, 30).map((c) => {
+              const price = craftPrice(collection, c);
               const r = rarityInfo(c.rarity);
+              const o = collection.cards[c.id];
+              const f = o && nextFinish(o);
               return (
                 <li key={c.id}>
                   <RarityGlyph rarity={r.id} />
                   <span className="craft-name">{c.name}</span>
-                  <span className="muted small">{r.label}</span>
+                  <span className="muted small">
+                    {r.label}
+                    {o && (
+                      <>
+                        {" · "}
+                        <span className="mono">×{copies(o)}</span>
+                        {f && ` (${Math.min(copies(o), f.need)}/${f.need} pour ${f.label})`}
+                      </>
+                    )}
+                  </span>
                   <button
                     type="button"
                     className="button ghost"
                     disabled={busy || wallet < price}
                     onClick={() =>
                       act({ type: "craft", id: c.id }, () => {
-                        viewer.open({ card: c, title: "Carte fabriquée !", reveal: true });
-                        return `${c.name} a rejoint ton album !`;
+                        viewer.open({ card: c, title: o ? "Exemplaire fabriqué !" : "Carte fabriquée !", reveal: true });
+                        return o ? `Un exemplaire de plus de ${c.name} !` : `${c.name} a rejoint ton album !`;
                       })
                     }
                   >
@@ -585,7 +638,7 @@ export default function WorkshopPage() {
                 </li>
               );
             })}
-            {missing.length > 30 && <li className="muted small">… et {missing.length - 30} autres : affine ta recherche.</li>}
+            {craftable.length > 30 && <li className="muted small">… et {craftable.length - 30} autres : affine ta recherche.</li>}
           </ul>
         )}
       </section>

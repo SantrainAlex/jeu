@@ -7,7 +7,7 @@
  * - acheter un booster avec ses pièces.
  * Règle d'or : ton dernier exemplaire d'une carte n'est jamais utilisé.
  */
-import { RARITIES, type Card, type Rarity } from "./cards";
+import { RARITIES, bestRarity, type Card, type Rarity } from "./cards";
 import { coins, copies, type Collection, type Finish, type OwnedCard } from "./data";
 
 /** Pièces rapportées par un doublon recyclé, selon sa rareté. */
@@ -213,8 +213,18 @@ export function recycleOne(c: Collection, id: number): Collection | null {
 
 // ---------- Fabrication ----------
 
+/**
+ * Prix pour fabriquer `card` : selon sa rareté, ou celle de ton exemplaire s'il est plus rare (une carte
+ * possédée garde sa rareté d'origine). On peut fabriquer une carte qu'on a déjà, pour avoir des doublons
+ * (finitions Argent / Or / Diamant).
+ */
+export function craftPrice(c: Collection, card: Card) {
+  const prev = c.cards[card.id];
+  return CRAFT_PRICE[prev ? bestRarity(prev.card.rarity, card.rarity) : card.rarity];
+}
+
 export function craft(c: Collection, card: Card, now = new Date().toISOString()): Collection | null {
-  const price = CRAFT_PRICE[card.rarity];
+  const price = craftPrice(c, card);
   if (coins(c) < price) return null;
   return { ...receive(c, card, now), coinsSpent: c.coinsSpent + price };
 }
