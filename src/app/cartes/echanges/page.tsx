@@ -35,7 +35,7 @@ export default function TradesPage() {
 
   // proposer un échange
   const [name, setName] = useState("");
-  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[]; newForThem?: number[] } | null>(null);
+  const [player, setPlayer] = useState<{ username: string; cards: TradeItem[]; newForThem?: number[]; favForThem?: number[] } | null>(null);
   const [give, setGive] = useState<Picked>({});
   const [want, setWant] = useState<Picked>({});
   // « Refaire une offre » : l'offre reçue à laquelle on répond (refusée quand la contre-offre part)
@@ -44,7 +44,7 @@ export default function TradesPage() {
 
   // offrir une carte (lien « Offrir » du classement : /cartes/echanges?offrir=Nom)
   const [giftName, setGiftName] = useState("");
-  const [giftPlayer, setGiftPlayer] = useState<{ username: string; newForThem?: number[] } | null>(null);
+  const [giftPlayer, setGiftPlayer] = useState<{ username: string; newForThem?: number[]; favForThem?: number[] } | null>(null);
   const [giftError, setGiftError] = useState<string | null>(null);
   const giftRef = useRef<HTMLElement>(null);
   // cadeaux reçus depuis ta dernière visite : mis en avant (et une petite fanfare)
@@ -78,7 +78,7 @@ export default function TradesPage() {
     setCounter(null);
     if (!USERNAME.test(q)) return setMessage({ text: "Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).", ok: false });
     setBusy(true);
-    const res = await tradesRequest<{ username: string; cards: TradeItem[]; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
+    const res = await tradesRequest<{ username: string; cards: TradeItem[]; newForThem?: number[]; favForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
     setBusy(false);
     setWant({});
     setSendError(null);
@@ -117,7 +117,7 @@ export default function TradesPage() {
     setGiftError(null);
     if (!USERNAME.test(q)) return setGiftError("Tape le nom d'utilisateur exact du joueur (3 à 20 caractères).");
     setBusy(true);
-    const res = await tradesRequest<{ username: string; newForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
+    const res = await tradesRequest<{ username: string; newForThem?: number[]; favForThem?: number[] }>(`?joueur=${encodeURIComponent(q)}`);
     setBusy(false);
     if ("error" in res) {
       setGiftPlayer(null);
@@ -399,6 +399,7 @@ export default function TradesPage() {
                   <GiftPicker
                     cards={mine}
                     isNewForThem={giftPlayer.newForThem ? (id) => giftPlayer.newForThem!.includes(id) : undefined}
+                    isTheirFav={(id) => !!giftPlayer.favForThem?.includes(id)}
                     who={giftPlayer.username}
                     busy={busy}
                     onOffer={offer}
@@ -456,6 +457,9 @@ export default function TradesPage() {
                 picked={give}
                 onChange={setGive}
                 markMissing={player.newForThem ? (id) => player.newForThem!.includes(id) : undefined}
+                theirFav={(id) => !!player.favForThem?.includes(id)}
+                theirFavLabel={`Favori de ${player.username}`}
+                theirFavChip={`Ses favoris`}
                 missingLabel={`Nouvelle pour ${player.username}`}
                 ownedLabel="Il l'a déjà"
                 onlyMissingLabel={`Seulement celles que ${player.username} n'a pas`}
@@ -607,6 +611,9 @@ function Picker({
   onlyMissingLabel,
   favLabel,
   onlyFavLabel,
+  theirFav,
+  theirFavLabel,
+  theirFavChip,
 }: {
   title: string;
   empty: string;
@@ -624,10 +631,18 @@ function Picker({
   favLabel?: string;
   /** texte du bouton qui ne garde que les favoris (affiché s'il y en a) */
   onlyFavLabel?: string;
+  /** tes cartes que l'autre joueur a mises en favori (badge + filtre) */
+  theirFav?: (id: number) => boolean;
+  theirFavLabel?: string;
+  /** texte du bouton-filtre de ces cartes */
+  theirFavChip?: string;
 }) {
   const [q, setQ] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [onlyFav, setOnlyFav] = useState(false);
+  const [onlyTheirFav, setOnlyTheirFav] = useState(false);
+  const theirFavCount = theirFav ? cards.filter((c) => theirFav(c.id)).length : 0;
+  const theirFavOn = onlyTheirFav && theirFavCount > 0;
   const missingCount = markMissing ? cards.filter((c) => markMissing(c.id)).length : 0;
   const favCount = cards.filter((c) => c.favorite).length;
   const filterOn = onlyMissing && !!markMissing;
@@ -636,7 +651,8 @@ function Picker({
     (c) =>
       (q.trim().length < 2 || c.card.name.toLowerCase().includes(q.trim().toLowerCase())) &&
       (!filterOn || markMissing!(c.id)) &&
-      (!favOn || c.favorite),
+      (!favOn || c.favorite) &&
+      (!theirFavOn || theirFav!(c.id)),
   );
   const kinds = Object.values(picked).filter((n) => n > 0).length;
   const full = total(picked) >= TRADE_LIMITS.copiesPerSide;
@@ -656,7 +672,7 @@ function Picker({
         <p className="muted">{empty}</p>
       ) : (
         <>
-          {(cards.length > 8 || (markMissing && onlyMissingLabel) || (onlyFavLabel && favCount > 0)) && (
+          {(cards.length > 8 || (markMissing && onlyMissingLabel) || (onlyFavLabel && favCount > 0) || theirFavCount > 0) && (
             <div className="gift-filters">
               {cards.length > 8 && (
                 <input className="search-input" type="search" placeholder="Filtrer…" aria-label={`Filtrer : ${title}`} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -669,6 +685,11 @@ function Picker({
               {onlyFavLabel && favCount > 0 && (
                 <button type="button" className={`chip${favOn ? " active" : ""}`} aria-pressed={favOn} onClick={() => setOnlyFav(!onlyFav)}>
                   <span className="fav-star-inline" aria-hidden="true">★</span> {onlyFavLabel} <span className="chip-count">{favCount}</span>
+                </button>
+              )}
+              {theirFavCount > 0 && (
+                <button type="button" className={`chip${theirFavOn ? " active" : ""}`} aria-pressed={theirFavOn} onClick={() => setOnlyTheirFav(!onlyTheirFav)}>
+                  <span className="fav-star-inline" aria-hidden="true">★</span> {theirFavChip ?? theirFavLabel} <span className="chip-count">{theirFavCount}</span>
                 </button>
               )}
             </div>
@@ -684,6 +705,7 @@ function Picker({
                   <span className="craft-name">
                     {c.favorite && <FavStar title={favLabel ?? "Carte favorite"} />}
                     {c.card.name}
+                    {theirFav?.(c.id) && <span className="badge-fav">★ {theirFavLabel}</span>}
                     {markMissing &&
                       (markMissing(c.id) ? (
                         <span className="badge-new">{missingLabel}</span>
@@ -717,12 +739,14 @@ function Picker({
 function GiftPicker({
   cards,
   isNewForThem,
+  isTheirFav,
   who,
   busy,
   onOffer,
 }: {
   cards: TradeItem[];
   isNewForThem?: (id: number) => boolean;
+  isTheirFav?: (id: number) => boolean;
   who: string;
   busy: boolean;
   onOffer: (id: number) => void;
@@ -754,6 +778,7 @@ function GiftPicker({
                 {c.favorite && <FavStar title="Ta carte favorite" />}
                 {c.card.name}
                 <span className="muted small"> · {r.label}</span>
+                {isTheirFav?.(c.id) && <span className="badge-fav">★ Favori de {who}</span>}
                 {isNewForThem &&
                   (isNewForThem(c.id) ? <span className="badge-new">Nouvelle pour {who}</span> : <span className="muted small"> · Il l&apos;a déjà</span>)}
               </span>

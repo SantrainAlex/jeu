@@ -1600,3 +1600,5 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .fav-mark { margin-right: 0.3rem; }
 .fav-confirm p { margin: 0 0 0.5rem; }
 .fav-confirm .row-actions { margin: 0; }
+/* une de tes cartes que l'autre joueur a mise en favori */
+.badge-fav { display: inline-block; margin-left: 0.4rem; font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--gg); color: var(--on-gg); }
