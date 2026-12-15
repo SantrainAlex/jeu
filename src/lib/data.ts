@@ -29,6 +29,8 @@ export type Rating = {
 export type Finish = "argent" | "or" | "diamant";
 /** Les finitions dans l'ordre, de la plus simple à la plus rare. */
 export const FINISH_ORDER: Finish[] = ["argent", "or", "diamant"];
+/** Nom affiché de chaque finition. */
+export const FINISH_LABEL: Record<Finish, string> = { argent: "Argent", or: "Or", diamant: "Diamant" };
 /** La meilleure des deux finitions. */
 export const bestFinish = (a?: Finish, b?: Finish): Finish | undefined =>
   (a ? FINISH_ORDER.indexOf(a) : -1) >= (b ? FINISH_ORDER.indexOf(b) : -1) ? a : b;

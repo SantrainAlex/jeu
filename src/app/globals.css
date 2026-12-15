@@ -995,6 +995,57 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .card-viewer .tcard-back-logo { width: 96px; height: 96px; font-size: 2.8rem; border-radius: 22px; }
 @keyframes card-zoom { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
 
+/* Passage en Argent / Or / Diamant : la carte se charge de lumière, tourne, puis éclate d'étincelles */
+.card-viewer-card { position: relative; }
+.card-viewer-card.upgrade-argent { --up: var(--metal-argent-hi); --up2: var(--metal-argent); }
+.card-viewer-card.upgrade-or { --up: var(--metal-or-hi); --up2: var(--metal-or); }
+.card-viewer-card.upgrade-diamant { --up: var(--metal-diamant-hi); --up2: var(--metal-diamant); }
+.upgrade-charging .tcard { animation: upgrade-charge 0.9s ease-in both; }
+@keyframes upgrade-charge {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.8) saturate(1.3) drop-shadow(0 0 18px rgba(255, 255, 255, 0.9)); }
+}
+.upgrade-done .tcard { animation: upgrade-glow 1.6s var(--ease) both; }
+@keyframes upgrade-glow {
+  from { filter: brightness(2) drop-shadow(0 0 28px var(--up)); }
+  to { filter: brightness(1) drop-shadow(0 0 14px color-mix(in srgb, var(--up2) 55%, transparent)); }
+}
+.upgrade-burst { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.upgrade-flash {
+  position: absolute; inset: -40%; border-radius: 50%;
+  background: radial-gradient(circle, var(--up) 0%, color-mix(in srgb, var(--up2) 60%, transparent) 30%, transparent 62%);
+  animation: upgrade-flash 0.9s ease-out both;
+}
+@keyframes upgrade-flash { from { opacity: 0.95; transform: scale(0.3); } to { opacity: 0; transform: scale(1.25); } }
+.upgrade-ring {
+  position: absolute; left: 50%; top: 50%; width: 60%; aspect-ratio: 1; margin: -30% 0 0 -30%; border-radius: 50%;
+  border: 4px solid var(--up); box-shadow: 0 0 22px var(--up);
+  animation: upgrade-ring 0.85s var(--ease) both;
+}
+@keyframes upgrade-ring { from { opacity: 1; transform: scale(0.2); } to { opacity: 0; transform: scale(2.6); } }
+.upgrade-spark {
+  position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px;
+  background: var(--up); box-shadow: 0 0 10px var(--up), 0 0 3px #fff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0; animation: upgrade-spark 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--delay, 0ms) both;
+}
+.upgrade-spark:nth-child(3n) { width: 12px; height: 12px; margin: -6px; background: var(--up2); }
+@keyframes upgrade-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(1.1) rotate(180deg); }
+}
+.upgrade-title { animation: upgrade-title 0.6s var(--ease) both; }
+.upgrade-title.upgrade-argent { color: var(--metal-argent-hi); }
+.upgrade-title.upgrade-or { color: var(--gold); }
+.upgrade-title.upgrade-diamant { color: var(--metal-diamant); }
+@keyframes upgrade-title { 0% { opacity: 0; transform: scale(0.6); } 60% { opacity: 1; transform: scale(1.15); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .upgrade-charging .tcard, .upgrade-done .tcard, .upgrade-title { animation: none; }
+  .upgrade-ring, .upgrade-spark { display: none; }
+  .upgrade-flash { animation-duration: 0.4s; }
+}
+
 /* Plateformes du jeu et performances */
 .platform-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
 .platform-badge {
@@ -1611,3 +1662,9 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 0
 .badge-fav { display: inline-block; margin-left: 0.4rem; font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--gg); color: var(--on-gg); }
 .chip:disabled { opacity: 0.5; cursor: default; }
 .chip:disabled:hover { border-color: var(--line-strong); }
+
+/* Mon album : sous-filtres des cartes transformées */
+.finish-filters { margin-top: -0.25rem; }
+.finish-chip-argent { --rarity: var(--metal-argent); }
+.finish-chip-or { --rarity: var(--metal-or); }
+.finish-chip-diamant { --rarity: var(--metal-diamant); }

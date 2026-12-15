@@ -7,7 +7,7 @@ import { CardTabs } from "@/components/CardTabs";
 import { useCardViewer } from "@/components/CardViewer";
 import { TradingCard } from "@/components/TradingCard";
 import { RARITIES, withPoolArt, type Card, type Rarity } from "@/lib/cards";
-import { coins, copies } from "@/lib/data";
+import { FINISH_LABEL, FINISH_ORDER, coins, copies, type Finish } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { runCardAction } from "@/lib/cardClient";
 import { albumGroup, albumStats } from "@/lib/album";
@@ -28,6 +28,8 @@ export default function AlbumPage() {
   const [filter, setFilter] = useState<Rarity | "ancienne" | "tout">("tout");
   const [onlyDups, setOnlyDups] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
+  // cartes transformées : null = pas de filtre, "toutes" = Argent, Or et Diamant, sinon une finition précise
+  const [finishFilter, setFinishFilter] = useState<Finish | "toutes" | null>(null);
   // étoile en cours d'envoi (une à la fois) et message d'erreur éventuel
   const [favBusy, setFavBusy] = useState<number | null>(null);
   const [favError, setFavError] = useState<string | null>(null);
@@ -60,6 +62,8 @@ export default function AlbumPage() {
     order.indexOf(a.card.rarity) - order.indexOf(b.card.rarity);
   const dupCount = stats.duplicates;
   const favCount = owned.filter((o) => o.favorite).length;
+  const finishCount = (f: Finish) => owned.filter((o) => o.finish === f).length;
+  const transformedCount = owned.filter((o) => o.finish).length;
   const favProtected = !collection.favoritesTradable;
   const toggleFavorite = async (id: number, on: boolean) => {
     if (favBusy !== null) return;
@@ -75,6 +79,7 @@ export default function AlbumPage() {
         (filter === "tout" || albumGroup(o.card, poolById) === filter) &&
         (!onlyDups || copies(o) > 1) &&
         (!onlyFavs || o.favorite) &&
+        (!finishFilter || (finishFilter === "toutes" ? !!o.finish : o.finish === finishFilter)) &&
         (!q || fold(o.card.name).includes(q)),
     )
     .sort(
@@ -185,6 +190,15 @@ export default function AlbumPage() {
         >
           ★ Favoris {favCount}
         </button>
+        <button
+          type="button"
+          className={finishFilter ? "chip active" : "chip"}
+          onClick={() => setFinishFilter(finishFilter ? null : "toutes")}
+          aria-pressed={!!finishFilter}
+          title="Tes cartes passées en Argent, Or ou Diamant à l'atelier"
+        >
+          ✦ Transformées {transformedCount}
+        </button>
         <label className="sort-select">
           <span className="muted">Trier par</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -197,7 +211,29 @@ export default function AlbumPage() {
         </label>
       </div>
 
-      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && !onlyFavs && !q && (
+      {finishFilter && (
+        <div className="sorts finish-filters" role="group" aria-label="Finition">
+          <button
+            type="button"
+            className={finishFilter === "toutes" ? "chip active" : "chip"}
+            onClick={() => setFinishFilter("toutes")}
+          >
+            Toutes les finitions {transformedCount}
+          </button>
+          {FINISH_ORDER.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={finishFilter === f ? `chip active finish-chip-${f}` : `chip finish-chip-${f}`}
+              onClick={() => setFinishFilter(f)}
+            >
+              {FINISH_LABEL[f]} {finishCount(f)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {collection.vitraux.length > 0 && filter === "tout" && !onlyDups && !onlyFavs && !finishFilter && !q && (
         <>
           <h2>Vitraux numérotés</h2>
           <div className="card-grid">
@@ -220,6 +256,10 @@ export default function AlbumPage() {
             ? "Ton album est vide pour l'instant. "
             : q
               ? `Aucune carte ne correspond à « ${query.trim()} » avec ces filtres.`
+              : finishFilter
+                ? finishFilter === "toutes"
+                  ? "Aucune carte transformée ici pour l'instant : passe une carte en Argent dans l'atelier (5 exemplaires). "
+                  : `Aucune carte ${FINISH_LABEL[finishFilter]} ici pour l'instant. `
               : onlyFavs
                 ? "Aucun favori ici pour l'instant : touche l'étoile ☆ d'une carte pour l'ajouter. "
                 : onlyDups
@@ -227,10 +267,15 @@ export default function AlbumPage() {
                 : filter === "ancienne"
                   ? "Aucune ancienne carte. "
                   : "Aucune carte de cette rareté pour l'instant. "}
-          {!q && !onlyFavs && (
-            <>
-              <Link href="/cartes">Ouvre un booster</Link> !
-            </>
+          {finishFilter && !q ? (
+            <Link href="/cartes/atelier">Aller à l&apos;atelier</Link>
+          ) : (
+            !q &&
+            !onlyFavs && (
+              <>
+                <Link href="/cartes">Ouvre un booster</Link> !
+              </>
+            )
           )}
         </p>
       ) : (
