@@ -161,3 +161,22 @@ export function playThud() {
   const t = ac.currentTime;
   tone(ac, 180, t, 0.2, 0.22, "sine", 55);
 }
+
+/**
+ * « Shiiing » quand une carte passe en Argent, Or ou Diamant : un arpège qui monte, plus haut et plus long
+ * pour les finitions rares, avec un scintillement par-dessus.
+ */
+export function playUpgrade(finish?: "argent" | "or" | "diamant") {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const notes =
+    finish === "diamant"
+      ? [784, 988, 1175, 1568, 1976, 2349, 3136]
+      : finish === "or"
+        ? [659, 831, 988, 1319, 1661, 1976]
+        : [523, 659, 784, 1047, 1319];
+  notes.forEach((f, i) => tone(ac, f, t + i * 0.06, 0.5, 0.055, "triangle"));
+  const end = t + notes.length * 0.06;
+  for (let i = 0; i < 6; i++) tone(ac, 2600 + Math.random() * 1800, end + i * 0.05, 0.18, 0.025, "sine");
+}

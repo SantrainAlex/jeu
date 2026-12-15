@@ -5,8 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TradingCard } from "@/components/TradingCard";
 import type { Card } from "@/lib/cards";
 import { gameHref } from "@/lib/details";
-import type { Finish } from "@/lib/data";
+import { FINISH_LABEL, type Finish } from "@/lib/data";
+import { playUpgrade, reducedMotion } from "@/lib/rewardFx";
 import { Icon } from "./Icon";
+
+/** Nombre d'étincelles qui jaillissent autour de la carte quand elle change de finition. */
+const SPARKS = 18;
 
 export type ViewedCard = {
   card: Card;
@@ -19,6 +23,11 @@ export type ViewedCard = {
   title?: string;
   /** la carte arrive face cachée puis se retourne toute seule (carte qu'on vient de gagner) */
   reveal?: boolean;
+  /**
+   * La carte vient de passer à la finition `finish` : elle apparaît avec son ancienne finition (`from`),
+   * puis tourne sur elle-même dans un éclair de lumière et ressort avec la nouvelle, entourée d'étincelles.
+   */
+  upgrade?: { from?: Finish };
 };
 
 /**
@@ -46,16 +55,31 @@ export function useCardViewer() {
   const [dragging, setDragging] = useState(false);
   const [tilt, setTilt] = useState(0);
   const drag = useRef<{ x: number; y: number; start: number; width: number; moved: boolean } | null>(null);
+  // passage de finition : false tant que la carte a encore son ancienne finition
+  const [upgraded, setUpgraded] = useState(true);
 
   const open = useCallback((c: ViewedCard) => {
     setShown(c);
     setAngle(c.reveal ? 180 : 0);
+    setUpgraded(!c.upgrade);
   }, []);
   const close = () => dialog.current?.close();
 
   // ouvre la fenêtre une fois la carte prête à être affichée
   useEffect(() => {
     if (shown && !dialog.current?.open) dialog.current?.showModal();
+    if (shown?.upgrade) {
+      // la carte se met à briller, tourne d'un tour complet et change de finition à mi-chemin
+      const still = reducedMotion();
+      const timers = [
+        setTimeout(() => !still && setAngle(360), still ? 0 : 700),
+        setTimeout(() => {
+          setUpgraded(true);
+          playUpgrade(shown.finish);
+        }, still ? 300 : 950),
+      ];
+      return () => timers.forEach(clearTimeout);
+    }
     if (!shown?.reveal) return;
     const t = setTimeout(() => setAngle(360), 450);
     return () => clearTimeout(t);
@@ -95,6 +119,14 @@ export function useCardViewer() {
   };
 
   const backSide = Math.abs(snap(angle) / 180) % 2 === 1;
+  const upgrading = !!shown?.upgrade;
+  const finish = upgrading && !upgraded ? shown?.upgrade?.from : shown?.finish;
+  const title =
+    upgrading && shown?.finish
+      ? upgraded
+        ? `Ta carte passe en ${FINISH_LABEL[shown.finish]} !`
+        : `Transformation en ${FINISH_LABEL[shown.finish]}…`
+      : shown?.title;
 
   const element = (
     <dialog
@@ -106,9 +138,20 @@ export function useCardViewer() {
     >
       {shown && (
         <div className="card-viewer-body" onClick={(e) => e.target === e.currentTarget && close()}>
-          {shown.title && <p className="card-viewer-title">{shown.title}</p>}
+          {title && (
+            <p
+              key={upgrading ? String(upgraded) : undefined}
+              className={upgrading && upgraded ? `card-viewer-title upgrade-title upgrade-${shown.finish}` : "card-viewer-title"}
+            >
+              {title}
+            </p>
+          )}
           <div
-            className={dragging ? "card-viewer-card dragging" : "card-viewer-card"}
+            className={[
+              "card-viewer-card",
+              dragging ? "dragging" : "",
+              upgrading ? (upgraded ? `upgrade-done upgrade-${shown.finish}` : "upgrade-charging") : "",
+            ].join(" ")}
             style={{ "--flip": `${angle}deg`, "--tilt": `${tilt}deg`, ...shine(angle, tilt) } as React.CSSProperties}
             role="button"
             tabIndex={0}
@@ -127,7 +170,26 @@ export function useCardViewer() {
               }
             }}
           >
-            <TradingCard card={shown.card} vitrail={shown.vitrail} count={shown.count} finish={shown.finish} badge={shown.badge} />
+            <TradingCard card={shown.card} vitrail={shown.vitrail} count={shown.count} finish={finish} badge={shown.badge} />
+            {upgrading && upgraded && (
+              <div className="upgrade-burst" aria-hidden="true">
+                <span className="upgrade-flash" />
+                <span className="upgrade-ring" />
+                {Array.from({ length: SPARKS }, (_, i) => (
+                  <span
+                    key={i}
+                    className="upgrade-spark"
+                    style={
+                      {
+                        "--a": `${(360 / SPARKS) * i + (i % 2 ? 8 : -4)}deg`,
+                        "--d": `${210 + ((i * 37) % 120)}px`,
+                        "--delay": `${(i % 4) * 40}ms`,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+            )}
           </div>
           <p className="card-viewer-hint muted">Glisse la carte pour la retourner</p>
           <Link href={gameHref(shown.card)} className="button">

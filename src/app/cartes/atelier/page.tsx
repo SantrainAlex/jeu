@@ -709,7 +709,17 @@ export default function WorkshopPage() {
                   type="button"
                   className="button ghost"
                   disabled={busy}
-                  onClick={() => act({ type: "upgrade", id: o.card.id }, () => `${o.card.name} passe en ${f!.label} !`)}
+                  onClick={() =>
+                    act({ type: "upgrade", id: o.card.id }, () => {
+                      viewer.open({
+                        card: o.card,
+                        count: copies(o) - f!.cost,
+                        finish: f!.id,
+                        upgrade: { from: o.finish },
+                      });
+                      return `${o.card.name} passe en ${f!.label} !`;
+                    })
+                  }
                 >
                   Passer en {f!.label} ({f!.cost} doublons)
                 </button>
