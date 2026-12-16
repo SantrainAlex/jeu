@@ -62,11 +62,13 @@ export default function WorkshopPage() {
   const [query, setQuery] = useState("");
   const [craftRarity, setCraftRarity] = useState<Rarity | null>(null);
   const [craftOwned, setCraftOwned] = useState<CraftFilter>("new");
+  const [craftFav, setCraftFav] = useState(false);
   // « Je choisis » : le joueur décide lui-même quels doublons partent
   const [recycleMode, setRecycleMode] = useState<"auto" | "choose">("auto");
   const [recyclePicks, setRecyclePicks] = useState<Picks>({});
   const [recycleRarity, setRecycleRarity] = useState<Rarity | null>(null);
   const [recycleQuery, setRecycleQuery] = useState("");
+  const [recycleFav, setRecycleFav] = useState(false);
   const [tradeRarity, setTradeRarity] = useState<Rarity | null>(null);
   const [tradePicks, setTradePicks] = useState<Picks>({});
   const viewer = useCardViewer();
@@ -102,7 +104,7 @@ export default function WorkshopPage() {
   const craftable = useMemo(() => {
     if (!pool) return [];
     const q = fold(query.trim());
-    if (q.length < 2 && !craftRarity) return [];
+    if (q.length < 2 && !craftRarity && !craftFav) return [];
     return pool
       .map((c) => {
         const o = collection.cards[c.id];
@@ -111,13 +113,18 @@ export default function WorkshopPage() {
       })
       .filter((c) => {
         const has = !!collection.cards[c.id];
+        if (craftFav) {
+          // « Mes favoris » : seulement les cartes étoilées dans Mon album (forcément déjà possédées)
+          if (!collection.cards[c.id]?.favorite) return false;
+        } else if (craftOwned !== "all" && (craftOwned === "owned") !== has) return false;
         return (
-          (craftOwned === "all" || (craftOwned === "owned") === has) &&
           (!craftRarity || c.rarity === craftRarity) &&
           (q.length < 2 || fold(c.name).includes(q))
         );
       });
-  }, [pool, query, craftRarity, craftOwned, collection.cards]);
+  }, [pool, query, craftRarity, craftOwned, craftFav, collection.cards]);
+  /** nombre de favoris qu'on peut fabriquer (présents dans le catalogue des boosters) */
+  const craftFavCount = pool ? pool.filter((c) => collection.cards[c.id]?.favorite).length : 0;
 
   const upgradable = owned
     .map((o) => ({ o, f: nextFinish(o) }))
@@ -147,6 +154,7 @@ export default function WorkshopPage() {
             (o) =>
               duplicates(o) > 0 &&
               (!recycleRarity || o.card.rarity === recycleRarity) &&
+              (!recycleFav || o.favorite) &&
               fold(o.card.name).includes(fold(recycleQuery)),
           )
           .map((o) => [o.card.id, duplicates(o)]),
@@ -331,6 +339,8 @@ export default function WorkshopPage() {
               rarity={recycleRarity}
               query={recycleQuery}
               onQueryChange={setRecycleQuery}
+              favOnly={recycleFav}
+              onFavOnlyChange={setRecycleFav}
             />
             <div className="row-actions">
               <button
@@ -557,13 +567,24 @@ export default function WorkshopPage() {
             <button
               key={f.id}
               type="button"
-              className={craftOwned === f.id ? "chip active" : "chip"}
-              aria-pressed={craftOwned === f.id}
-              onClick={() => setCraftOwned(f.id)}
+              className={!craftFav && craftOwned === f.id ? "chip active" : "chip"}
+              aria-pressed={!craftFav && craftOwned === f.id}
+              onClick={() => {
+                setCraftOwned(f.id);
+                setCraftFav(false);
+              }}
             >
               {f.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={craftFav ? "chip active" : "chip"}
+            aria-pressed={craftFav}
+            onClick={() => setCraftFav(!craftFav)}
+          >
+            ★ Mes favoris <span className="chip-count">{n(craftFavCount)}</span>
+          </button>
         </div>
         <div className="sorts">
           {[...RARITIES].reverse().map((r) => (
@@ -589,14 +610,18 @@ export default function WorkshopPage() {
         />
         {!pool ? (
           <p className="muted">Chargement des cartes…</p>
-        ) : query.trim().length < 2 && !craftRarity ? (
+        ) : query.trim().length < 2 && !craftRarity && !craftFav ? (
           <p className="muted small">
             Tape au moins 2 lettres ou choisis une rareté pour voir les cartes
             {craftOwned === "new" ? " qui te manquent" : craftOwned === "owned" ? " que tu as déjà" : ""}.
           </p>
         ) : craftable.length === 0 ? (
           <p className="muted">
-            {craftOwned === "new"
+            {craftFav
+              ? craftFavCount === 0
+                ? "Tu n'as pas encore de favori : mets une étoile ☆ sur tes cartes dans Mon album."
+                : "Aucun favori ne correspond."
+              : craftOwned === "new"
               ? "Aucune carte manquante ne correspond."
               : craftOwned === "owned"
                 ? "Aucune carte que tu as déjà ne correspond."

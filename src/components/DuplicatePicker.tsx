@@ -32,6 +32,8 @@ export function DuplicatePicker({
   limit,
   query: controlledQuery,
   onQueryChange,
+  favOnly: controlledFav,
+  onFavOnlyChange,
 }: {
   owned: OwnedCard[];
   picks: Picks;
@@ -40,13 +42,21 @@ export function DuplicatePicker({
   limit?: number;
   query?: string;
   onQueryChange?: (q: string) => void;
+  /** filtre « ★ Mes favoris » piloté par le parent (ex. pour que « Tout choisir » le respecte) */
+  favOnly?: boolean;
+  onFavOnlyChange?: (on: boolean) => void;
 }) {
   const [localQuery, setLocalQuery] = useState("");
+  const [localFav, setLocalFav] = useState(false);
+  const onlyFavs = controlledFav ?? localFav;
+  const setOnlyFavs = onFavOnlyChange ?? setLocalFav;
   const query = controlledQuery ?? localQuery;
   const q = fold(query);
   const withDups = owned.filter((o) => duplicates(o) > 0 && (!rarity || o.card.rarity === rarity));
+  const favCount = withDups.filter((o) => o.favorite).length;
+  const favOn = onlyFavs && favCount > 0;
   const items = withDups
-    .filter((o) => !q || fold(o.card.name).includes(q))
+    .filter((o) => (!q || fold(o.card.name).includes(q)) && (!favOn || o.favorite))
     .sort(
       (a, b) =>
         RANK[b.card.rarity] - RANK[a.card.rarity] || duplicates(b) - duplicates(a) || a.card.name.localeCompare(b.card.name),
@@ -59,8 +69,22 @@ export function DuplicatePicker({
   return (
     <>
       {!onQueryChange && <DuplicateSearch query={query} onChange={setLocalQuery} />}
+      {favCount > 0 && (
+        <div className="sorts">
+          <button
+            type="button"
+            className={favOn ? "chip active" : "chip"}
+            aria-pressed={favOn}
+            onClick={() => setOnlyFavs(!onlyFavs)}
+          >
+            ★ Mes favoris <span className="chip-count">{favCount}</span>
+          </button>
+        </div>
+      )}
       {!items.length ? (
-        <p className="muted">Aucun doublon ne correspond à « {query.trim()} ».</p>
+        <p className="muted">
+          {query.trim() ? `Aucun doublon ne correspond à « ${query.trim()} ».` : "Aucun doublon favori ici."}
+        </p>
       ) : (
         <ul className="trade-pick-list dup-pick-list">
           {items.map((o) => {
@@ -73,6 +97,11 @@ export function DuplicatePicker({
               <li key={o.card.id} className={n > 0 ? "picked" : undefined}>
                 <RarityGlyph rarity={o.card.rarity} />
                 <span className="craft-name">
+                  {o.favorite && (
+                    <span className="fav-star-inline" title="Carte favorite" aria-label="Carte favorite">
+                      ★{" "}
+                    </span>
+                  )}
                   {o.card.name}
                   <span className="muted small dup-pick-info">
                     {copies(o)} ex. en main
