@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Collection } from "../data";
-import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
+import { EXPIRE_MS, GIFT_BLOCKED_TEXT, TRADE_LIMITS, applyTrade, giftBlocked, giftsUsed, heldCards, isGift, itemsFrom, tradableCards, type GiftPeriod, type Arrival, type TradeAction, type TradeItem, type TradeStatus, type TradeView, type TradesList } from "../trades";
 import type { TradeNews } from "../news";
 import { ownsGame } from "../sameGame";
 import { raiseRarities, withPoolRarity, type Card } from "../cards";
@@ -233,6 +233,22 @@ async function countOpen(sb: SupabaseClient, column: "from_user" | "to_user", us
   const { count, error } = await q;
   if (error) throw error;
   return count ?? 0;
+}
+
+/**
+ * Tes cartes en attente d'échange (offres envoyées : ce que tu donnes ; offres reçues : ce qu'on te demande),
+ * pour que l'atelier puisse les garder au moment de recycler.
+ */
+export async function tradeHeld(sb: SupabaseClient, me: string): Promise<{ held: Record<number, number> }> {
+  const { data, error } = await sb
+    .from("card_trades")
+    .select("from_user, to_user, give, want, created_at")
+    .eq("status", "pending")
+    .or(`from_user.eq.${me},to_user.eq.${me}`)
+    .gte("created_at", new Date(Date.now() - EXPIRE_MS).toISOString())
+    .limit(TRADE_LIMITS.openReceived + TRADE_LIMITS.openSent + 5);
+  if (error) throw error;
+  return { held: heldCards((data ?? []) as Parameters<typeof heldCards>[0], me) };
 }
 
 /** Les doublons qu'un joueur peut échanger (pour choisir ce qu'on lui demande). */

@@ -5,7 +5,7 @@ import { RarityGlyph } from "@/components/RarityGlyph";
 import { RARITIES, type Rarity } from "@/lib/cards";
 import { copies, type OwnedCard } from "@/lib/data";
 import { fold } from "@/lib/fold";
-import { duplicates, nextFinish, type Pick } from "@/lib/workshop";
+import { duplicates, heldOf, nextFinish, type Held, type Pick } from "@/lib/workshop";
 
 /** Doublons choisis : id de la carte → nombre d'exemplaires à donner. */
 export type Picks = Record<number, number>;
@@ -23,6 +23,7 @@ const RANK = Object.fromEntries(RARITIES.map((r, i) => [r.id, i])) as Record<Rar
  * Liste des cartes qui ont des doublons, avec un compteur − / + pour choisir combien d'exemplaires on donne.
  * Le dernier exemplaire n'est jamais proposé. `limit` bloque le total (ex. 5 pour monter en rareté).
  * Un champ de recherche filtre par nom. Si le parent fournit `query` / `onQueryChange`, c'est lui qui affiche le champ.
+ * Avec `held`, les exemplaires en attente d'échange ne sont pas proposés.
  */
 export function DuplicatePicker({
   owned,
@@ -34,6 +35,7 @@ export function DuplicatePicker({
   onQueryChange,
   favOnly: controlledFav,
   onFavOnlyChange,
+  held,
 }: {
   owned: OwnedCard[];
   picks: Picks;
@@ -45,6 +47,8 @@ export function DuplicatePicker({
   /** filtre « ★ Mes favoris » piloté par le parent (ex. pour que « Tout choisir » le respecte) */
   favOnly?: boolean;
   onFavOnlyChange?: (on: boolean) => void;
+  /** cartes en attente d'échange à garder (numéro de carte → exemplaires) */
+  held?: Held;
 }) {
   const [localQuery, setLocalQuery] = useState("");
   const [localFav, setLocalFav] = useState(false);
@@ -52,14 +56,15 @@ export function DuplicatePicker({
   const setOnlyFavs = onFavOnlyChange ?? setLocalFav;
   const query = controlledQuery ?? localQuery;
   const q = fold(query);
-  const withDups = owned.filter((o) => duplicates(o) > 0 && (!rarity || o.card.rarity === rarity));
+  const free = (o: OwnedCard) => Math.max(0, duplicates(o) - heldOf(o, held));
+  const withDups = owned.filter((o) => free(o) > 0 && (!rarity || o.card.rarity === rarity));
   const favCount = withDups.filter((o) => o.favorite).length;
   const favOn = onlyFavs && favCount > 0;
   const items = withDups
     .filter((o) => (!q || fold(o.card.name).includes(q)) && (!favOn || o.favorite))
     .sort(
       (a, b) =>
-        RANK[b.card.rarity] - RANK[a.card.rarity] || duplicates(b) - duplicates(a) || a.card.name.localeCompare(b.card.name),
+        RANK[b.card.rarity] - RANK[a.card.rarity] || free(b) - free(a) || a.card.name.localeCompare(b.card.name),
     );
   const total = pickTotal(picks);
   const set = (id: number, n: number) => onChange({ ...picks, [id]: n });
@@ -88,7 +93,8 @@ export function DuplicatePicker({
       ) : (
         <ul className="trade-pick-list dup-pick-list">
           {items.map((o) => {
-            const max = duplicates(o);
+            const max = free(o);
+            const inTrade = Math.min(duplicates(o), heldOf(o, held));
             const n = picks[o.card.id] ?? 0;
             const roomLeft = limit === undefined ? Infinity : limit - total;
             const f = nextFinish(o);
@@ -105,6 +111,7 @@ export function DuplicatePicker({
                   {o.card.name}
                   <span className="muted small dup-pick-info">
                     {copies(o)} ex. en main
+                    {inTrade > 0 ? ` · ${inTrade} en échange` : ""}
                     {f && left < f.need && copies(o) >= f.need ? ` · attention, plus assez pour ${f.label}` : ""}
                   </span>
                 </span>

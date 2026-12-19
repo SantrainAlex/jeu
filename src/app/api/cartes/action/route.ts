@@ -13,6 +13,8 @@ import {
   userFromRequest,
   vitrailsLeft,
 } from "@/lib/server/cardsServer";
+import { tradeHeld } from "@/lib/server/tradesServer";
+import type { Held } from "@/lib/workshop";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,8 @@ export async function POST(req: Request) {
     const ratings = await ratingsInfo(sb, userId);
     // le booster est tiré une seule fois ; si une autre demande passe en même temps, on revérifie avec les données à jour
     let drawn: PulledCard[] | null = null;
+    // recyclage « en gardant mes cartes en échange » : le serveur relit lui-même les offres en attente
+    let held: Held | undefined;
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const row = await loadCards(sb, userId);
@@ -85,7 +89,12 @@ export async function POST(req: Request) {
         result = applyFavorite(collection, action);
         if (!result) return fail("Cette carte n'est plus dans ton album.", 409);
       } else {
-        result = applyWorkshop(collection, action, pool);
+        if ("keepTrades" in action && action.keepTrades) {
+          held = (await tradeHeld(sb, userId).catch(() => null))?.held;
+          // sans la liste des échanges on ne peut pas savoir quoi garder : on préfère ne rien recycler
+          if (!held) return fail("Impossible de vérifier tes échanges en attente, réessaie dans un instant.", 502);
+        }
+        result = applyWorkshop(collection, action, pool, undefined, undefined, held);
       }
 
       if (!result) return fail("Action impossible avec ta collection actuelle.", 409);
