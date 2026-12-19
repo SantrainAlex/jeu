@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminClient, userFromRequest } from "@/lib/server/cardsServer";
-import { TradeError, claimArrivals, listTrades, playerCards, runTrade, searchPlayers, tradeNews } from "@/lib/server/tradesServer";
+import { TradeError, claimArrivals, listTrades, playerCards, runTrade, searchPlayers, tradeHeld, tradeNews } from "@/lib/server/tradesServer";
 import { USERNAME, parseTradeAction } from "@/lib/trades";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +29,12 @@ async function handle(req: Request, run: (sb: NonNullable<ReturnType<typeof admi
  * GET /api/echanges?joueur=Nom : les doublons que ce joueur peut échanger.
  * GET /api/echanges?chercher=al : les joueurs dont le nom contient ces lettres (suggestions sous le champ).
  * GET /api/echanges?nouveautes=1 : offres reçues en attente et dates des cadeaux reçus (pastilles de nouveautés).
+ * GET /api/echanges?reservees=1 : tes cartes en attente d'échange (pour ne pas les recycler à l'atelier).
  */
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   if (params.has("nouveautes")) return handle(req, (sb, me) => tradeNews(sb, me));
+  if (params.has("reservees")) return handle(req, (sb, me) => tradeHeld(sb, me));
   const search = params.get("chercher");
   if (search !== null) {
     if (!/^[\p{L}\p{N}_.-]{1,20}$/u.test(search.trim())) return NextResponse.json({ players: [] });

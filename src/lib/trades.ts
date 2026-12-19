@@ -69,6 +69,25 @@ export type TradeItem = TradeLine & {
   favorite?: boolean;
 };
 
+/**
+ * Cartes d'un joueur mises de côté par ses échanges en attente (numéro de carte → exemplaires) :
+ * celles qu'il donne dans ses offres envoyées, et celles qu'on lui demande dans les offres reçues.
+ * Les cadeaux sont donnés tout de suite, ils ne comptent pas. Les offres trop vieilles (expirées) non plus.
+ */
+export function heldCards(
+  rows: { from_user: string; to_user: string; give: TradeLine[]; want: TradeLine[]; created_at: string }[],
+  me: string,
+  now = Date.now(),
+): Record<number, number> {
+  const held: Record<number, number> = {};
+  for (const r of rows) {
+    if (isGift(r) || now - Date.parse(r.created_at) > EXPIRE_MS) continue;
+    const lines = r.from_user === me ? r.give : r.to_user === me ? r.want : [];
+    for (const { id, n } of lines) if (Number.isSafeInteger(id) && n > 0) held[id] = (held[id] ?? 0) + n;
+  }
+  return held;
+}
+
 export type TradeStatus = "pending" | "accepted" | "refused" | "cancelled" | "expired";
 
 export type TradeAction =

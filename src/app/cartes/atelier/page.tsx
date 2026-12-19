@@ -14,7 +14,7 @@ import { RARITIES, bestRarity, rarityInfo, withPoolArt, type Card, type Rarity }
 import { coins, copies } from "@/lib/data";
 import { runCardAction } from "@/lib/cardClient";
 import type { CardAction, CardActionResult } from "@/lib/cardRules";
-import { cloudEnabled, useCloud } from "@/lib/cloud";
+import { cloudEnabled, tradesRequest, useCloud } from "@/lib/cloud";
 import { useStore } from "@/lib/store";
 import {
   BOOSTER_PRICE,
@@ -26,7 +26,10 @@ import {
   RECYCLE_VALUE,
   TRADE_UP_COUNT,
   duplicates,
+  heldDuplicates,
+  heldOf,
   isProtected,
+  type Held,
   nextFinish,
   protectedDuplicates,
   nextRarity,
@@ -69,6 +72,9 @@ export default function WorkshopPage() {
   const [recycleRarity, setRecycleRarity] = useState<Rarity | null>(null);
   const [recycleQuery, setRecycleQuery] = useState("");
   const [recycleFav, setRecycleFav] = useState(false);
+  // cartes en attente d'échange : gardées par défaut au moment de recycler (bouton pour les inclure quand même)
+  const [held, setHeld] = useState<Held>({});
+  const [keepTrades, setKeepTrades] = useState(true);
   const [tradeRarity, setTradeRarity] = useState<Rarity | null>(null);
   const [tradePicks, setTradePicks] = useState<Picks>({});
   const viewer = useCardViewer();
@@ -80,8 +86,21 @@ export default function WorkshopPage() {
       .catch(() => setPool([]));
   }, []);
 
+  const cloud = useCloud();
+  const signedIn = cloud.status === "signedIn";
+  useEffect(() => {
+    if (!cloudEnabled || !signedIn) return;
+    tradesRequest<{ held: Held }>("?reservees=1").then((r) => {
+      if (!("error" in r)) setHeld(r.held);
+    });
+  }, [signedIn]);
+  const heldCount = heldDuplicates(collection, held);
+  /** ce qu'il faut garder pour les échanges, seulement si le bouton est activé */
+  const kept = keepTrades && heldCount > 0 ? held : undefined;
+  const tradesFlag = kept ? ({ keepTrades: true } as const) : {};
+
   const wallet = coins(collection);
-  const fullPreview = recyclePreview(collection, keep);
+  const fullPreview = recyclePreview(collection, keep, kept);
   const chosen = fullPreview.byRarity.filter((r) => !skipped.includes(r.id));
   const preview = {
     byRarity: fullPreview.byRarity,
@@ -152,16 +171,15 @@ export default function WorkshopPage() {
         usable
           .filter(
             (o) =>
-              duplicates(o) > 0 &&
+              duplicates(o) - heldOf(o, kept) > 0 &&
               (!recycleRarity || o.card.rarity === recycleRarity) &&
               (!recycleFav || o.favorite) &&
               fold(o.card.name).includes(fold(recycleQuery)),
           )
-          .map((o) => [o.card.id, duplicates(o)]),
+          .map((o) => [o.card.id, duplicates(o) - heldOf(o, kept)]),
       ),
     });
 
-  const cloud = useCloud();
   const [busy, setBusy] = useState(false);
   /** Envoie l'action (au serveur quand les comptes sont activés) et affiche le résultat ou l'erreur. */
   const act = async (action: CardAction, success: (r: CardActionResult) => string) => {
@@ -269,6 +287,27 @@ export default function WorkshopPage() {
             <a href="#favoris">réglage</a>).
           </p>
         )}
+        {heldCount > 0 && (
+          <div className="sorts">
+            <button
+              type="button"
+              className={keepTrades ? "chip active" : "chip"}
+              aria-pressed={keepTrades}
+              onClick={() => {
+                setKeepTrades(!keepTrades);
+                setRecyclePicks({});
+                setConfirming(false);
+              }}
+            >
+              🔄 Garder mes cartes en échange <span className="chip-count">{n(heldCount)}</span>
+            </button>
+            <span className="muted small">
+              {keepTrades
+                ? `${plural(heldCount, "doublon")} ${heldCount > 1 ? "sont" : "est"} dans tes échanges en attente : ${heldCount > 1 ? "ils ne seront pas recyclés" : "il ne sera pas recyclé"}.`
+                : "Attention : les cartes de tes échanges en attente peuvent être recyclées, l'échange ne pourra alors plus se faire."}
+            </span>
+          </div>
+        )}
         <div className="sorts" role="group" aria-label="Façon de recycler">
           {(
             [
@@ -306,7 +345,7 @@ export default function WorkshopPage() {
               >
                 Toutes
               </button>
-              {[...recyclePreview(collection, 1).byRarity.filter((r) => r.cards > 0)].reverse().map((r) => (
+              {[...recyclePreview(collection, 1, kept).byRarity.filter((r) => r.cards > 0)].reverse().map((r) => (
                 <button
                   key={r.id}
                   type="button"
@@ -341,6 +380,7 @@ export default function WorkshopPage() {
               onQueryChange={setRecycleQuery}
               favOnly={recycleFav}
               onFavOnlyChange={setRecycleFav}
+              held={kept}
             />
             <div className="row-actions">
               <button
@@ -348,7 +388,7 @@ export default function WorkshopPage() {
                 className="button"
                 disabled={busy || recycleCount === 0}
                 onClick={() =>
-                  act({ type: "recycleSome", picks: recycleList }, (r) =>
+                  act({ type: "recycleSome", picks: recycleList, ...tradesFlag }, (r) =>
                     `Recyclage terminé : ${plural(r.cards ?? 0, "carte")} → +${plural(r.coins ?? 0, "pièce")}.`,
                   )
                 }
@@ -426,7 +466,7 @@ export default function WorkshopPage() {
               className="button"
               disabled={busy}
               onClick={() =>
-                act({ type: "recycleAll", keep, ...(skipped.length ? { rarities: chosen.map((r) => r.id) } : {}) }, (r) =>
+                act({ type: "recycleAll", keep, ...(skipped.length ? { rarities: chosen.map((r) => r.id) } : {}), ...tradesFlag }, (r) =>
                   `Recyclage terminé : ${plural(r.cards ?? 0, "carte")} → +${plural(r.coins ?? 0, "pièce")}.`,
                 )
               }

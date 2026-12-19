@@ -84,8 +84,28 @@ export const duplicates = (o: OwnedCard, keep = 1) => Math.max(0, copies(o) - Ma
 /** Carte favorite protégée : le joueur n'a pas autorisé l'utilisation des doublons de ses favoris. */
 export const isProtected = (c: Collection, o: OwnedCard) => !!o.favorite && !c.favoritesTradable;
 
-/** Doublons qu'on peut vraiment utiliser (atelier, échanges, cadeaux) : 0 pour un favori protégé. */
-export const spare = (c: Collection, o: OwnedCard, keep = 1) => (isProtected(c, o) ? 0 : duplicates(o, keep));
+/**
+ * Cartes mises de côté parce qu'elles sont dans une offre d'échange en attente : numéro de carte → exemplaires.
+ * (cartes que tu donnes dans tes offres envoyées, et cartes qu'on te demande dans les offres reçues)
+ */
+export type Held = Record<number, number>;
+
+/** Exemplaires d'une carte mis de côté pour des échanges en attente. */
+export const heldOf = (o: OwnedCard, held?: Held) => Math.max(0, held?.[o.card.id] ?? 0);
+
+/**
+ * Doublons qu'on peut vraiment utiliser (atelier, échanges, cadeaux) : 0 pour un favori protégé.
+ * Avec `held`, les exemplaires en attente d'échange sont aussi mis de côté.
+ */
+export const spare = (c: Collection, o: OwnedCard, keep = 1, held?: Held) =>
+  isProtected(c, o) ? 0 : Math.max(0, duplicates(o, keep) - heldOf(o, held));
+
+/** Doublons mis de côté par les échanges en attente (pour l'expliquer au joueur), favoris protégés non comptés. */
+export function heldDuplicates(c: Collection, held: Held) {
+  return Object.values(c.cards)
+    .filter((o) => !isProtected(c, o))
+    .reduce((s, o) => s + Math.min(duplicates(o), heldOf(o, held)), 0);
+}
 
 /** Doublons des favoris protégés (ceux qui restent de côté), pour l'expliquer au joueur. */
 export function protectedDuplicates(c: Collection, rarity?: Rarity) {
@@ -129,10 +149,10 @@ function receive(c: Collection, card: Card, now: string): Collection {
 // ---------- Recyclage ----------
 
 /** Ce que rapporterait le recyclage de tous les doublons en gardant `keep` exemplaires de chaque carte. */
-export function recyclePreview(c: Collection, keep = 1) {
+export function recyclePreview(c: Collection, keep = 1, held?: Held) {
   const byRarity = RARITIES.map((r) => ({ ...r, cards: 0, coins: 0 }));
   for (const o of Object.values(c.cards)) {
-    const n = spare(c, o, keep);
+    const n = spare(c, o, keep, held);
     if (!n) continue;
     const row = byRarity.find((r) => r.id === o.card.rarity)!;
     row.cards += n;
@@ -145,18 +165,22 @@ export function recyclePreview(c: Collection, keep = 1) {
   };
 }
 
-/** Recycle tous les doublons (en gardant `keep` exemplaires), seulement pour les raretés choisies si `rarities` est donné. */
+/**
+ * Recycle tous les doublons (en gardant `keep` exemplaires), seulement pour les raretés choisies si `rarities` est donné.
+ * Avec `held`, les cartes en attente d'échange restent dans l'album.
+ */
 export function recycleAll(
   c: Collection,
   keep = 1,
   rarities?: Rarity[],
+  held?: Held,
 ): { collection: Collection; coins: number; cards: number } {
   const cards = { ...c.cards };
   let gained = 0;
   let count = 0;
   for (const [id, o] of Object.entries(cards)) {
     if (rarities && !rarities.includes(o.card.rarity)) continue;
-    const n = spare(c, o, keep);
+    const n = spare(c, o, keep, held);
     if (!n) continue;
     cards[id] = spend(o, n);
     gained += n * RECYCLE_VALUE[o.card.rarity];
@@ -175,13 +199,13 @@ export const MAX_PICKS = 500;
  * Vérifie un choix de doublons fait par le joueur : chaque carte doit être à lui, sans dépasser ses doublons
  * (le dernier exemplaire reste toujours), sans carte en double dans la liste. Renvoie null si le choix est invalide.
  */
-function checkPicks(c: Collection, picks: Pick[], rarity?: Rarity) {
+function checkPicks(c: Collection, picks: Pick[], rarity?: Rarity, held?: Held) {
   if (!picks.length || picks.length > MAX_PICKS) return null;
   const seen = new Set<number>();
   const list: { id: number; n: number; o: OwnedCard }[] = [];
   for (const { id, n } of picks) {
     const o = c.cards[id];
-    if (seen.has(id) || !o || !Number.isSafeInteger(n) || n < 1 || n > spare(c, o)) return null;
+    if (seen.has(id) || !o || !Number.isSafeInteger(n) || n < 1 || n > spare(c, o, 1, held)) return null;
     if (rarity && o.card.rarity !== rarity) return null;
     seen.add(id);
     list.push({ id, n, o });
@@ -189,9 +213,12 @@ function checkPicks(c: Collection, picks: Pick[], rarity?: Rarity) {
   return list;
 }
 
-/** Recycle exactement les doublons choisis par le joueur. Renvoie null si le choix n'est pas possible. */
-export function recycleSome(c: Collection, picks: Pick[]): { collection: Collection; coins: number; cards: number } | null {
-  const list = checkPicks(c, picks);
+/**
+ * Recycle exactement les doublons choisis par le joueur. Renvoie null si le choix n'est pas possible
+ * (avec `held` : aussi si le choix touche des cartes en attente d'échange).
+ */
+export function recycleSome(c: Collection, picks: Pick[], held?: Held): { collection: Collection; coins: number; cards: number } | null {
+  const list = checkPicks(c, picks, undefined, held);
   if (!list) return null;
   const cards = { ...c.cards };
   let gained = 0;
