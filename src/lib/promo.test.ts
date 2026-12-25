@@ -21,6 +21,18 @@ describe("codes promo", () => {
     expect(r.collection.promoCodes).toEqual(["BIENVENUE"]);
   });
 
+  it("« Joyeux Noël » donne 5 boosters et 500 pièces, une fois par compte, en plus de « Bienvenue »", () => {
+    const first = redeemCode(base, "Bienvenue");
+    if ("error" in first) throw new Error(first.error);
+    for (const typed of ["Joyeux noël", "JOYEUXNOEL", " joyeux noel ", "Joyeux Noël !"]) {
+      const r = redeemCode(first.collection, typed);
+      if ("error" in r) throw new Error(r.error);
+      expect(r.reward).toEqual({ packs: 5, coins: 500 });
+      expect(r.collection.promoCodes).toEqual(["BIENVENUE", "JOYEUXNOEL"]);
+      expect(redeemCode(r.collection, "joyeux noël")).toEqual({ error: "Tu as déjà utilisé ce code." });
+    }
+  });
+
   it("une seule fois par compte", () => {
     const r = redeemCode(base, "Bienvenue");
     if ("error" in r) throw new Error(r.error);
