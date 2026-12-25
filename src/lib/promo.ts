@@ -12,7 +12,10 @@ export type PromoCode = { code: string; reward: Reward; active?: boolean; expire
  * Pour en ajouter un sans toucher au code : une ligne dans la table `promo_codes` de Supabase
  * (une ligne de la table avec le même code remplace celui d'ici, par exemple pour le désactiver).
  */
-export const BUILTIN_CODES: PromoCode[] = [{ code: "BIENVENUE", reward: { packs: 1, coins: 100 } }];
+export const BUILTIN_CODES: PromoCode[] = [
+  { code: "BIENVENUE", reward: { packs: 1, coins: 100 } },
+  { code: "JOYEUXNOEL", reward: { packs: 5, coins: 500 } },
+];
 
 /** « Bienvenue », « bienvenue », « BIEN VENUE » ou « bienvenüe » donnent tous « BIENVENUE ». */
 export function normalizeCode(raw: unknown): string | null {
