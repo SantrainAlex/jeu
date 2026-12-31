@@ -1,10 +1,8 @@
 /**
  * Les pastilles de nouveautés (« 2 », « 5 »…) sur les onglets de la partie Cartes et sur « Cartes » dans le menu.
- * Ce qui compte, c'est ce qui attend le joueur : des boosters à ouvrir, des récompenses à récupérer, des cases du
- * calendrier à ouvrir, des offres d'échange auxquelles répondre et des cadeaux pas encore vus.
+ * Ce qui compte, c'est ce qui attend le joueur : des boosters à ouvrir, des récompenses à récupérer, des offres d'échange auxquelles répondre et des cadeaux pas encore vus.
  * (Sans dépendance au navigateur ni à la base, donc testable.)
  */
-import { adventClock, openedThisYear } from "./advent";
 import { availablePacks } from "./cards";
 import { challengeBoard } from "./challenges";
 import type { Collection } from "./data";
@@ -18,13 +16,11 @@ export type CardNews = {
   boosters: number;
   /** onglet Échanges : offres reçues à traiter + cadeaux reçus pas encore vus */
   echanges: number;
-  /** onglet Calendrier de l'Avent : cases débloquées pas encore ouvertes */
-  avent: number;
   /** pastille de « Cartes » dans le menu : tout additionné */
   total: number;
 };
 
-export const NO_NEWS: CardNews = { boosters: 0, echanges: 0, avent: 0, total: 0 };
+export const NO_NEWS: CardNews = { boosters: 0, echanges: 0, total: 0 };
 
 type RatingLike = { ratedAt?: string };
 
@@ -40,13 +36,6 @@ export function rewardsToClaim(c: Collection, ratings: Record<string, RatingLike
   return n;
 }
 
-/** Cases du calendrier qu'on peut ouvrir maintenant (0 hors décembre). */
-export function adventToOpen(c: Collection, now = Date.now()): number {
-  const clock = adventClock(now);
-  if (clock.offSeason) return 0;
-  return Math.max(0, clock.unlocked - openedThisYear(c, now).length);
-}
-
 /** Cadeaux reçus après la dernière visite de l'onglet Échanges (`seen` = date du plus récent déjà vu). */
 export function unseenGifts(gifts: string[], seen: string | null): number {
   return gifts.filter((at) => at > (seen ?? "")).length;
@@ -59,8 +48,7 @@ export function cardNews(
   const c = withLegacyBonus(input.collection, Object.keys(input.ratings).length);
   const boosters = availablePacks(c, now).total + rewardsToClaim(c, input.ratings, now);
   const echanges = input.trades ? input.trades.offers + unseenGifts(input.trades.gifts, input.giftsSeen) : 0;
-  const avent = adventToOpen(c, now);
-  return { boosters, echanges, avent, total: boosters + echanges + avent };
+  return { boosters, echanges, total: boosters + echanges };
 }
 
 /** Le texte de la pastille : « 9+ » au-delà de 9 pour qu'elle reste petite. */

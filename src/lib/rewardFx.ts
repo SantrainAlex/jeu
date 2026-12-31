@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Petites animations et sons quand on gagne des pièces ou des boosters (quêtes, calendrier, atelier, codes promo…).
+ * Petites animations et sons quand on gagne des pièces ou des boosters (quêtes, atelier, codes promo…).
  * C'est purement visuel : les récompenses elles-mêmes sont données (et vérifiées) ailleurs, souvent par le serveur.
  */
 import { availablePacks } from "./cards";

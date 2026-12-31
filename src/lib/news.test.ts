@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_COLLECTION, type Collection } from "./data";
-import { adventToOpen, badgeText, cardNews, rewardsToClaim, unseenGifts } from "./news";
+import { badgeText, cardNews, rewardsToClaim, unseenGifts } from "./news";
 import { MAX_STOCK } from "./cards";
 import { bonusBoard } from "./quests";
 
@@ -22,16 +22,6 @@ describe("pastilles de nouveautés", () => {
 
   it("pas de pastille Échanges sans réponse du serveur", () => {
     expect(cardNews({ collection: empty, ratings: {}, trades: null, giftsSeen: null }, NOV20).echanges).toBe(0);
-  });
-
-  it("compte les cases du calendrier pas encore ouvertes, seulement en décembre", () => {
-    expect(adventToOpen(EMPTY_COLLECTION, DEC10)).toBe(10);
-    const opened = { ...EMPTY_COLLECTION, advent: { year: 2026, opened: [1, 2, 3].map((day) => ({ day, coins: 10 })) } } as Collection;
-    expect(adventToOpen(opened, DEC10)).toBe(7);
-    expect(adventToOpen(EMPTY_COLLECTION, NOV20)).toBe(0);
-    // les cases de l'an dernier ne comptent pas
-    const lastYear = { ...EMPTY_COLLECTION, advent: { year: 2025, opened: [{ day: 1, coins: 10 }] } } as Collection;
-    expect(adventToOpen(lastYear, DEC10)).toBe(10);
   });
 
   it("compte les boosters à ouvrir", () => {
@@ -57,8 +47,8 @@ describe("pastilles de nouveautés", () => {
 
   it("additionne tout pour le menu", () => {
     const n = cardNews({ collection: { ...empty, extraPacks: 1 }, ratings: {}, trades: { offers: 1, gifts: [] }, giftsSeen: null }, DEC10);
-    expect(n.total).toBe(n.boosters + n.echanges + n.avent);
-    expect(n).toMatchObject({ boosters: 1, echanges: 1, avent: 10 });
+    expect(n.total).toBe(n.boosters + n.echanges);
+    expect(n).toMatchObject({ boosters: 1, echanges: 1 });
   });
 
   it("écrit 9+ au-delà de 9", () => {
