@@ -15,6 +15,7 @@ export type PromoCode = { code: string; reward: Reward; active?: boolean; expire
 export const BUILTIN_CODES: PromoCode[] = [
   { code: "BIENVENUE", reward: { packs: 1, coins: 100 } },
   { code: "JOYEUXNOEL", reward: { packs: 5, coins: 500 } },
+  { code: "BONNEANNEE", reward: { coins: 2027 } },
 ];
 
 /** « Bienvenue », « bienvenue », « BIEN VENUE » ou « bienvenüe » donnent tous « BIENVENUE ». */

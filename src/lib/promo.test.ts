@@ -33,6 +33,17 @@ describe("codes promo", () => {
     }
   });
 
+  it("« Bonne année » donne 2027 pièces et aucun booster, une fois par compte", () => {
+    for (const typed of ["Bonne année", "BONNEANNEE", " bonne annee ", "Bonne année !"]) {
+      const r = redeemCode(base, typed);
+      if ("error" in r) throw new Error(r.error);
+      expect(r.reward).toEqual({ packs: 0, coins: 2027 });
+      expect(r.collection.extraPacks).toBe(0);
+      expect(coins(r.collection)).toBe(2027);
+      expect(redeemCode(r.collection, "bonne année")).toEqual({ error: "Tu as déjà utilisé ce code." });
+    }
+  });
+
   it("une seule fois par compte", () => {
     const r = redeemCode(base, "Bienvenue");
     if ("error" in r) throw new Error(r.error);
