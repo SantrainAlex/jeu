@@ -53,7 +53,7 @@ export function useCardNews({ poll = false }: { poll?: boolean } = {}): CardNews
   const giftsSeen = useSyncExternalStore(subscribe, readSeen, () => null);
   const [now, setNow] = useState<number | null>(null);
 
-  // l'horloge : boosters qui se rechargent, case du calendrier qui s'ouvre à minuit
+  // l'horloge : boosters qui se rechargent, quêtes qui changent à minuit
   useEffect(() => {
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), CHECK_MS);
@@ -83,7 +83,7 @@ export function useCardNews({ poll = false }: { poll?: boolean } = {}): CardNews
   }, [poll, signedIn, cloud.userId]);
 
   if (!ready || now === null) return NO_NEWS;
-  // avec les comptes, il faut être connecté pour ouvrir un booster ou une case : pas de pastille sinon
+  // avec les comptes, il faut être connecté pour ouvrir un booster : pas de pastille sinon
   if (cloudEnabled && !signedIn) return NO_NEWS;
   return cardNews({ collection, ratings, trades: tradeNews, giftsSeen }, now);
 }

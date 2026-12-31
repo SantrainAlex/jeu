@@ -1,5 +1,4 @@
 import type { Card } from "./cards";
-import type { AdventState } from "./advent";
 import type { ChallengeId } from "./challenges";
 import type { QuestState } from "./quests";
 import type { Genre } from "./types";
@@ -73,8 +72,6 @@ export type Collection = {
   coinsSpent: number;
   /** codes promo déjà utilisés sur ce compte (en majuscules, sans espaces ni accents) */
   promoCodes?: string[];
-  /** calendrier de l'Avent : cases ouvertes cette année */
-  advent?: AdventState;
   /** défis : nombre de paliers déjà récupérés pour chaque défi */
   challenges?: Partial<Record<ChallengeId, number>>;
   /** date (telle que la base l'écrit) de la dernière carte reçue d'un autre joueur déjà montrée en animation */

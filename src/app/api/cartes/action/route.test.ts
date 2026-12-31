@@ -158,22 +158,16 @@ describe("POST /api/cartes/action", () => {
     expect((await call({ type: "booster" })).status).toBe(409);
   });
 
-  it("calendrier de l'Avent : ouvre une case passée une seule fois, refuse les cases à venir", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-09T11:00:00Z"));
-    try {
-      const res = await call({ type: "advent", day: 2 });
-      expect(res.status).toBe(200);
-      const body = await res.json();
-      expect(body.advent.day).toBe(2);
-      expect(body.card).toBeTruthy();
-      expect(body.collection.cards[body.card.id].count).toBe(1);
-      expect((await call({ type: "advent", day: 2 })).status).toBe(409);
-      expect((await call({ type: "advent", day: 10 })).status).toBe(409);
-      expect((await call({ type: "advent", day: 99 })).status).toBe(400);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("calendrier de l'Avent retiré : l'action est refusée, les anciens gains restent dans la collection", async () => {
+    expect((await call({ type: "advent", day: 2 })).status).toBe(400);
+    const won: Card = { id: 2, name: "Jeu 2", image: null, released: null, rarity: "commune" };
+    const saved = { ...EMPTY_COLLECTION, coinsEarned: 900, cards: { "2": { card: won, count: 1, firstAt: "a" } }, advent: { year: 2026, opened: [{ day: 2, at: "a", card: won }] } };
+    db.row = { collection: saved, version: 0 };
+    const res = await call({ type: "favorite", id: 2, on: true });
+    expect(res.status).toBe(200);
+    const { collection } = await res.json();
+    expect(collection.coinsEarned).toBe(900);
+    expect(collection.cards["2"].count).toBe(1);
   });
 
   it("range l'album : un jeu sous un ancien numéro rejoint son numéro actuel", async () => {

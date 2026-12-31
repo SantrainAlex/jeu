@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCardPool } from "@/lib/cardPool";
 import { openPack, availablePacks, type PulledCard } from "@/lib/cards";
-import { addPack, applyAdvent, applyBuyBooster, applyFavorite, applyChallenge, applyClaim, applyWorkshop, parseAction, type CardActionResult } from "@/lib/cardRules";
+import { addPack, applyBuyBooster, applyFavorite, applyChallenge, applyClaim, applyWorkshop, parseAction, type CardActionResult } from "@/lib/cardRules";
 import { withLegacyBonus } from "@/lib/quests";
 import { unifyWithPool } from "@/lib/sameGame";
 import {
@@ -81,10 +81,6 @@ export async function POST(req: Request) {
       } else if (action.type === "claimChallenge") {
         result = applyChallenge(collection, action.id);
         if (!result) return fail("Ce défi n'est pas encore atteint, ou sa récompense est déjà récupérée.", 409);
-      } else if (action.type === "advent") {
-        const r = applyAdvent(collection, action.day, pool);
-        if ("error" in r) return fail(r.error, 409);
-        result = r;
       } else if (action.type === "favorite" || action.type === "favoritesTradable") {
         result = applyFavorite(collection, action);
         if (!result) return fail("Cette carte n'est plus dans ton album.", 409);

@@ -4,7 +4,6 @@
  * le navigateur ne fait que les demander, il ne peut pas écrire sa collection lui-même.
  */
 import { claimChallenge, isChallengeId, type ChallengeId } from "./challenges";
-import { ADVENT_DAYS, openAdventDay, type AdventOpened } from "./advent";
 import { RARITIES, consumePack, type Card, type PulledCard, type Rarity } from "./cards";
 import type { Collection } from "./data";
 import { QUEST_IDS, claimQuest, isPeriod, recordBooster, recordWorkshop, type Period, type QuestId, type RatedCounts, type Reward } from "./quests";
@@ -23,7 +22,6 @@ export type CardAction =
   | { type: "tradeUp"; rarity: Rarity; picks?: Pick[] }
   | { type: "upgrade"; id: number }
   | { type: "claimQuest"; id: QuestId; period: Period }
-  | { type: "advent"; day: number }
   | { type: "claimChallenge"; id: ChallengeId }
   /** range l'album : un même jeu sous plusieurs numéros de carte est réuni (voir sameGame.ts) */
   | { type: "tidy" }
@@ -34,7 +32,7 @@ export type CardAction =
 
 export type WorkshopAction = Exclude<
   CardAction,
-  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "advent" } | { type: "claimChallenge" } | { type: "tidy" } | FavoriteAction
+  { type: "booster" } | { type: "buyBooster" } | { type: "claimQuest" } | { type: "claimChallenge" } | { type: "tidy" } | FavoriteAction
 >;
 
 /** Les réglages des favoris : ce ne sont pas des actions de l'atelier (elles ne comptent pas pour les quêtes). */
@@ -52,8 +50,6 @@ export type CardActionResult = {
   cards?: number;
   /** quête : récompense reçue */
   reward?: Reward;
-  /** calendrier de l'Avent : ce que la case a donné */
-  advent?: AdventOpened;
 };
 
 const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
@@ -88,8 +84,6 @@ export function parseAction(raw: unknown): CardAction | null {
       return isId(a.id) && typeof a.on === "boolean" ? { type: "favorite", id: a.id, on: a.on } : null;
     case "favoritesTradable":
       return typeof a.on === "boolean" ? { type: "favoritesTradable", on: a.on } : null;
-    case "advent":
-      return isId(a.day) && a.day >= 1 && a.day <= ADVENT_DAYS ? { type: "advent", day: a.day } : null;
     case "recycleAll": {
       if (!isId(a.keep) || a.keep < 1 || a.keep > 100) return null;
       if (a.keepTrades !== undefined && a.keepTrades !== true) return null;
@@ -195,12 +189,6 @@ export function applyClaim(
 export function applyChallenge(c: Collection, id: ChallengeId): CardActionResult | null {
   const r = claimChallenge(c, id);
   return r && { collection: r.collection, reward: r.reward };
-}
-
-/** Ouvre une case du calendrier de l'Avent (la carte vient de `pool`, la liste officielle). */
-export function applyAdvent(c: Collection, day: number, pool: Card[], now = Date.now(), random: () => number = Math.random) {
-  const r = openAdventDay(c, day, pool, now, random);
-  return "error" in r ? r : { collection: r.collection, advent: r.opened, card: r.opened.card };
 }
 
 /**
